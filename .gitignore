@@ -11,3 +11,6 @@ nimbledeps
 result
 result-*
 .direnv/
+# npm pack output: the release workflows and `just smoke-npm` pack into package/.
+/package/
+*.tgz

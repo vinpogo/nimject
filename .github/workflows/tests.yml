@@ -1,0 +1,83 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    # What a commit should pass locally, in the same dev shell: formatting,
+    # every test suite (`just test` fails when one does, unlike `nimble test`),
+    # the workflows' lint and the build.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+
+      - name: Fetch dependencies
+        # Writes nimble.paths, which config.nims hands to the plain `nim`
+        # invocations: with a lock file present, nim does not search the
+        # nimble package directory by itself.
+        run: nix develop -c just setup
+
+      - name: Run just ci
+        run: nix develop -c just ci
+
+  nix:
+    # Builds the flake's package, which runs every suite again inside the Nix
+    # sandbox, and checks that flake.nix pins the commits nimble.lock does.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+
+      - name: Check the flake
+        run: nix flake check -L
+
+  npm:
+    # A pull request smoke tests the package on Linux only; main gets every
+    # platform from `package`.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: jiro4989/setup-nim-action@cb1fc1270b117457dd0d9f610ec981fad3369cec # v2.3.0
+        with:
+          nim-version: "2.2.12"
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "20"
+
+      - name: Fetch dependencies
+        run: nimble setup -y
+
+      - name: Build the binary under its release name
+        # bin/nimject.mjs picks the binary by its release asset name.
+        run: |
+          nimble buildBinary -y
+          mv dist/nimject dist/nimject-linux-amd64
+
+      - name: Pack
+        run: |
+          mkdir package
+          npm pack --pack-destination package
+
+      - name: Install and use the package
+        run: .github/workflows/smoke_npm.sh package/vingy-nimject-*.tgz
+
+  package:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/package.yml

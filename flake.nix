@@ -130,6 +130,9 @@
               pkgs.git
               pkgs.just
               nimver.packages.${system}.default
+              # `just lint-workflows`; actionlint runs shellcheck on `run:` scripts
+              pkgs.actionlint
+              pkgs.shellcheck
             ];
           };
         }

@@ -1,0 +1,35 @@
+{
+  "name": "@vingy/nimject",
+  "version": "0.0.0",
+  "description": "Tasks for coding agents, kept as Markdown files in the repository",
+  "keywords": [
+    "tasks",
+    "todo",
+    "issue-tracker",
+    "markdown",
+    "agents",
+    "ai",
+    "claude-code",
+    "cli",
+    "git",
+    "developer-tools"
+  ],
+  "homepage": "https://github.com/vinpogo/nimject",
+  "bugs": "https://github.com/vinpogo/nimject/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vinpogo/nimject.git"
+  },
+  "license": "GPL-3.0-or-later",
+  "author": "vingy",
+  "bin": {
+    "nimject": "bin/nimject.mjs"
+  },
+  "files": [
+    "bin/nimject.mjs",
+    "dist/nimject-*"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

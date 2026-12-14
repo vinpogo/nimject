@@ -97,3 +97,16 @@ the ones above it in this list.
   `tests/support.nim`; throwaway repos go under the system temp directory.
   `just test` runs them all, `just test tests/test_<name>.nim` one. Do not
   rely on `nimble test`: it exits 0 even when a suite fails.
+
+## Releasing
+
+- `just bump` cuts a release: nimver sets the version in both manifests
+  (`nimject.nimble`, `package.json`), writes `CHANGELOG.md`, commits and
+  tags `v<version>`. Push with `git push --follow-tags`.
+- The tag runs `.github/workflows/release.yml`: static binaries for Linux
+  (musl), macOS and Windows, the npm package `@vingy/nimject`, and a GitHub
+  release whose notes are nimver's changelog entry.
+- `just smoke-npm` packs the npm package around a local build and smoke
+  tests it, as the release does on every platform.
+- `just ci` lints the workflows (actionlint, shellcheck). Pin every action
+  by commit hash.

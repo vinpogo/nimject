@@ -43,12 +43,31 @@ fmt-check:
     nph --check src tests
     nix fmt -- --check flake.nix
 
+# Lint the GitHub workflows, their shell scripts included
+lint-workflows:
+    actionlint
+    shellcheck .github/workflows/*.sh
+
+# Pack the npm package around a local build and smoke test it as the release does, for this machine only
+smoke-npm:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "$(uname -s)" in Linux) os=linux ;; Darwin) os=macos ;; *) echo "unsupported OS" >&2; exit 1 ;; esac
+    case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64 | arm64) arch=arm64 ;; *) echo "unsupported CPU" >&2; exit 1 ;; esac
+    rm -rf dist package
+    nimble buildBinary -y
+    mv dist/nimject "dist/nimject-$os-$arch"
+    mkdir package
+    # Node from the nixpkgs flake.lock pins, kept out of the dev shell.
+    nix shell --inputs-from . nixpkgs#nodejs -c bash -c \
+      'npm pack --pack-destination package && .github/workflows/smoke_npm.sh package/vingy-nimject-*.tgz'
+
 # Build the package with nix, which runs every suite again in the sandbox, and check the pins
 nix-check:
     nix flake check
 
 # Everything a commit should pass
-ci: fmt-check test build
+ci: fmt-check lint-workflows test build
 
 # Release with nimver: bump the version, write the changelog, commit and tag
 bump *arguments:
@@ -57,5 +76,5 @@ bump *arguments:
 # Remove build output
 clean:
     rm -f nimject
-    rm -rf dist result nimcache
+    rm -rf dist result nimcache package
     find tests -maxdepth 1 -type f -name 'test_*' ! -name '*.nim' -delete

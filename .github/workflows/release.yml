@@ -1,0 +1,104 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+# Least privilege by default; only the job that creates the release gets write.
+permissions:
+  contents: read
+
+jobs:
+  package:
+    uses: ./.github/workflows/package.yml
+
+  npm:
+    name: npm
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # The OIDC token npm trusted publishing authenticates with.
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24.20.0"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Use an npm that can publish via OIDC
+        # Trusted publishing needs npm >= 11.5.1; what Node ships with is not
+        # guaranteed to be recent enough.
+        run: npm install -g npm@latest
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: npm-package
+          path: package
+
+      - name: Work out which track this tag is on
+        # `v1.2.0-alpha.1` is a prerelease on track `alpha`; `v1.2.0` is a
+        # release. Everything after the version's `-`, up to the iteration.
+        id: track
+        shell: bash
+        run: |
+          suffix="${GITHUB_REF_NAME##*-}"
+          if [ "$suffix" = "$GITHUB_REF_NAME" ]; then
+            echo "name=" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${suffix%.*}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to npm
+        # Authentication is the OIDC trusted publisher configured on npmjs.com,
+        # so there is no token to leak here. Provenance comes with it; the flag
+        # is kept so an unattested publish fails rather than passing quietly.
+        #
+        # A prerelease goes to a dist-tag named after its track. npm does not
+        # infer that from the version, so without `--tag` an alpha would become
+        # what `npm install @vingy/nimject` gives everyone.
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TRACK: ${{ steps.track.outputs.name }}
+        run: |
+          if [ -n "$TRACK" ]; then
+            npm publish ./package/vingy-nimject-*.tgz --provenance --access public --tag "$TRACK"
+          else
+            npm publish ./package/vingy-nimject-*.tgz --provenance --access public
+          fi
+
+  publish:
+    name: github release
+    needs: [package, npm]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Creating the release and uploading its binaries.
+    steps:
+      # Before the download: checkout cleans the workspace it checks out into.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          # The binaries, not the npm tarball: everything here is uploaded to
+          # the release.
+          pattern: nimject-*
+          path: artifacts
+          merge-multiple: true
+
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+
+      - name: Extract this version's changelog entry
+        # nimver wrote the entry when it cut the release. It is the nimver
+        # flake.lock pins, so the notes are read by the version that wrote
+        # them. Written outside `artifacts/`, which is uploaded wholesale.
+        run: nix run --inputs-from . nimver -- changelog "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
+
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          files: artifacts/*
+          body_path: ${{ runner.temp }}/release-notes.md
+          generate_release_notes: true
+          # A tag carrying a track is a prerelease, and GitHub should say so
+          # rather than offer it as the latest.
+          prerelease: ${{ contains(github.ref_name, '-') }}
