@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "packages": {
+    "nim": {
+      "version": "2.2.12",
+      "vcsRevision": "d595ef18c7c4d5a3e5a8668509678e0569f78f6b",
+      "url": "https://github.com/nim-lang/Nim.git",
+      "downloadMethod": "git",
+      "dependencies": [],
+      "checksums": {
+        "sha1": "1ce02ec327934128234547c648d5ee3612c21b50"
+      }
+    },
+    "results": {
+      "version": "0.5.1",
+      "vcsRevision": "df8113dda4c2d74d460a8fa98252b0b771bf1f27",
+      "url": "https://github.com/arnetheduck/nim-results",
+      "downloadMethod": "git",
+      "dependencies": [
+        "nim"
+      ],
+      "checksums": {
+        "sha1": "a9c011f74bc9ed5c91103917b9f382b12e82a9e7"
+      }
+    },
+    "yaml": {
+      "version": "2.3.0",
+      "vcsRevision": "204e95cd521eaaed8535d36742023d65938244a0",
+      "url": "https://github.com/flyx/NimYAML",
+      "downloadMethod": "git",
+      "dependencies": [
+        "nim"
+      ],
+      "checksums": {
+        "sha1": "935c99cbf231dfcfaf4db529e16208b9965a1e69"
+      }
+    }
+  },
+  "tasks": {}
+}

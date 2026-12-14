@@ -1,0 +1,13 @@
+/nimject
+nimcache/
+# Compiled test suites: Nim emits an extension-less binary next to each source.
+tests/test_*
+!tests/test_*.nim
+dist/
+node_modules/
+nimble.develop
+nimble.paths
+nimbledeps
+result
+result-*
+.direnv/

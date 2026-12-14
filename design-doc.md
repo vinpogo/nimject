@@ -1,0 +1,214 @@
+# nimject design
+
+This document is the contract: what a user, an agent, a task file or a
+re-implementer can observe. It names no modules, symbols or tuned values.
+
+## 1. Purpose
+
+Agents leave work unfinished, and conversations turn up work nobody does
+right away. nimject keeps that work as Markdown files in the repository it
+concerns, so it survives the session, travels with the branch and is read
+by the next agent.
+
+Most of nimject is used by agents, not people. Two things set it apart from
+a plain issue tracker:
+
+- **Capture.** Unfinished todos are collected from an agent's transcript
+  without the agent having to remember them.
+- **Reconcile.** nimject gathers the evidence that a task may have been
+  solved as a side effect of other work, so an agent can judge it.
+
+nimject decides nothing that needs judgment. It stores, lists, validates
+and collects evidence; the calling agent judges.
+
+## 2. Non-goals
+
+- No UI, server, board or MCP server.
+- No LLM calls and no network access.
+- No writes to git history: nimject never stages, commits or pushes.
+- No configuration file.
+- No assignees, milestones, priorities or dependencies between tasks (for
+  now).
+
+## 3. Terms
+
+- **Task directory**: `.tasks/` at the root of a repository.
+- **Task**: one Markdown file in the task directory.
+- **Open task**: a task whose file exists. A task is **closed** by deleting
+  its file.
+- **Agent**: whatever runs nimject: usually a coding agent, sometimes a
+  person.
+
+## 4. Repository layout
+
+- The task directory is the nearest `.tasks/` found walking up from the
+  working directory, stopping at the root of the git repository. `init`
+  creates it at that root.
+- The task directory is flat. Files not named like a task (§5.1), and
+  dotfiles, are ignored by every command except `lint`, which reports
+  them.
+- The task directory is meant to be committed.
+
+## 5. Task files
+
+### 5.1 Name and id
+
+- A file is named `<id>-<slug>.md`.
+- `<id>` is 5 characters from the alphabet
+  `0123456789abcdefghjkmnpqrstvwxyz` (Crockford base32, lowercase), chosen
+  at random when the task is created. Random ids let tasks created on
+  different branches merge without colliding.
+- `<slug>` is lowercase ASCII words joined by `-`, taken from the title
+  when the task is created, at most 40 characters. It only makes listings
+  readable: it is never rewritten when the title changes, and nimject never
+  looks a task up by it.
+- Wherever a command takes an id, a unique prefix of at least 2 characters
+  also works. An ambiguous prefix is an error that lists the candidates.
+
+### 5.2 Frontmatter
+
+A task file begins with YAML frontmatter between `---` lines, followed by
+the body.
+
+```markdown
+---
+id: k7m2q
+title: Retry on 429 in sync client
+status: open
+created: 2026-12-14T13:02:11Z
+updated: 2026-12-14T13:02:11Z
+source: harvest
+origin: claude-code:3f2a…/7c1e
+related:
+  - src/sync/client.ts
+done_when:
+  - client retries 429 with backoff
+  - covered by a test
+---
+## Why
+…
+```
+
+| Key | Required | Value |
+|---|---|---|
+| `id` | yes | the id; must match the file name |
+| `title` | yes | one line, not empty |
+| `status` | yes | `open`, `active` or `suspected` (§6) |
+| `created` | yes | UTC timestamp, `YYYY-MM-DDTHH:MM:SSZ` |
+| `updated` | yes | UTC timestamp; set by every command that changes the file |
+| `source` | yes | `manual`, `conversation`, `harvest` or `import` |
+| `origin` | no | where the task came from, as the source recorded it (§8) |
+| `related` | no | repository-relative paths or globs the work concerns |
+| `done_when` | no | the checks that make the task done, one per item |
+| `evidence` | when `suspected` | why it may be done: a list of `{commit, reason}` |
+
+Unknown keys are an error for `lint` and are refused by commands that
+rewrite the file.
+
+### 5.3 Body
+
+The body is free Markdown and belongs to whoever writes it: nimject keeps
+it byte for byte. By convention it uses the sections `## Why`, `## Sketch`
+and `## Open questions`, as far as they apply; nimject does not enforce
+them.
+
+### 5.4 Canonical form
+
+Every command that writes a task file writes it in canonical form: the keys
+in the order of the table above, optional keys left out when empty, lists
+in block style, scalars quoted only when YAML requires it, LF line endings
+and one trailing newline. Reading any valid YAML is lenient, so a task
+edited by hand still parses. Writing a parsed task without changes gives
+back its canonical form.
+
+## 6. Lifecycle
+
+```
+open ──start──▶ active
+ ▲  ╲             │
+ │   ╲──suspect──▶ suspected
+ └──reopen────────┘
+open / active / suspected ──done / drop──▶ (file deleted)
+```
+
+- `open`: known, not being worked on.
+- `active`: being worked on.
+- `suspected`: may be done, with evidence, waiting for confirmation by a
+  person or an agent. nimject never moves a task to `suspected` by itself;
+  an agent does, after judging the evidence `reconcile` gathered.
+- **Closing** a task, as `done` or `drop`, deletes its file. The commit that
+  deletes it is the record: the task's last content is in its parent, and
+  the commit's message says what happened. nimject finds closed tasks there
+  (§7, `show`).
+
+## 7. Command line
+
+Commands that change files accept `--dry-run`: they print what they would
+write or delete and change nothing. Commands that print data accept
+`--json`, which prints only JSON on stdout; warnings stay on stderr.
+
+| Command | Does |
+|---|---|
+| `init` | create the task directory at the repository root |
+| `add <title>` | create an open task; see below |
+| `list [--status <s>]` | the open tasks, newest first |
+| `show <id>` | one task; for a closed task, its last content and the commit that closed it |
+| `start <id>` | `open` or `suspected` → `active` |
+| `suspect <id> --commit <rev> --reason <text>` | → `suspected`, adding evidence |
+| `reopen <id>` | → `open`, dropping evidence |
+| `done <id>` / `drop <id>` | delete the task file |
+| `lint` | check every file in the task directory against §5 |
+| `harvest --transcript <path>` | file the transcript's unfinished todos (§8) |
+| `reconcile` | gather evidence for every open task (§9) |
+
+`add` takes the title as an argument, or a whole task from stdin with
+`add -`: Markdown with frontmatter holding any of `title`, `related`,
+`done_when`, `source` and `origin`, and a body. nimject fills in `id`,
+`status`, `created` and `updated`, and prints the new id.
+
+Exit codes: `0` success, `1` usage error or failure, `2` `lint` found
+problems.
+
+## 8. Harvest
+
+`harvest` reads a Claude Code session transcript and files each todo of
+the session's **latest** todo list that is not completed as a new open
+task with `source: harvest`.
+
+- `origin` identifies the session and the todo, so a todo is never filed
+  twice: not while its task is open, and not after its task was closed
+  (found in the task directory's git history).
+- Running it twice over the same transcript files nothing new.
+- Only Claude Code transcripts are read for now.
+
+## 9. Reconcile
+
+`reconcile` changes nothing. For every open task it reports:
+
+- the task's frontmatter;
+- the commits since `created` that touch any of its `related` paths, each
+  with hash, date, subject, the related files it changed and a size
+  summary. Commits that only touch the task directory are left out.
+
+Tasks without `related` are reported apart, by title only: an agent can
+still judge them against recent history, with less to go on.
+
+The agent then reads what it needs (`git show`), and moves the tasks it
+judges solved to `suspected` with `suspect`, never straight to `done`.
+
+## 10. Agent integration
+
+nimject ships a Claude Code plugin next to the binary:
+
+- a skill that teaches an agent when to file a task, how to write one, how
+  to reconcile, and to close a task in the same commit that finishes the
+  work;
+- a hook at the end of a session or before compaction that runs `harvest`;
+- a hook at the start of a session that says how many tasks are open.
+
+## 11. Open questions
+
+- The exact shape of todos in Claude Code transcripts: to be checked
+  against real transcripts before `harvest` is built.
+- Whether `harvest` files directly or only proposes, leaving the agent to
+  file what is worth keeping.
