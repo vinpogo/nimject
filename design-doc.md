@@ -154,6 +154,9 @@ open / active / suspected ──done / drop──▶ (file deleted)
 
 ## 7. Command line
 
+A file is always written whole: whoever reads a task file meanwhile, such
+as another agent, sees it as it was or as it is now, never in part.
+
 Commands that change files accept `--dry-run`: they print what they would
 write or delete and change nothing. Commands that print data accept
 `--json`, which prints only JSON on stdout; warnings stay on stderr.

@@ -1,62 +1,49 @@
-import std/[options, os, strutils, unittest]
+import std/[os, unittest]
 import results
+import effects
+import commands/init
 import support
-import taskdir
 
-suite "finding the task directory":
-  test "the nearest one between the working directory and the repository root":
-    let repo = freshRepo("find-nearest")
-    createDir(repo / "a" / "b" / "c")
-    createDir(repo / ".tasks")
-    check findTaskDir(repo / "a" / "b" / "c").get == repo / ".tasks"
-    createDir(repo / "a" / ".tasks")
-    check findTaskDir(repo / "a" / "b" / "c").get == repo / "a" / ".tasks"
-    check findTaskDir(repo).get == repo / ".tasks"
-
-  test "none above the repository root":
-    let outer = freshDir("find-outer")
-    createDir(outer / ".tasks")
-    let repo = outer / "repo"
-    createDir(repo)
-    check execShellCmd("git init -q " & quoteShell(repo)) == 0
-    check nearestTaskDir(repo, repo).isNone
-    check findTaskDir(repo).error ==
-      "no task directory here or above; run `nimject init` to create one"
-
-  test "a file named .tasks is not the task directory":
-    let repo = freshRepo("find-file")
-    writeFile(repo / ".tasks", "")
-    check findTaskDir(repo).isErr
-
-  test "outside a git repository":
-    let dir = freshDir("find-outside")
-    check findTaskDir(dir).error.startsWith("not inside a git repository")
+proc initIn(dir: string): Result[Effects, string] =
+  var effects: Effects
+  ?cmdInit(testContext(dir), effects)
+  ok(effects)
 
 suite "nimject init":
   test "creates the task directory at the root, from anywhere in the repository":
     let repo = freshRepo("init-create")
     createDir(repo / "sub")
-    check nimject("init", repo / "sub") ==
-      ("Created the task directory at " & repo / ".tasks", 0)
-    check dirExists(repo / ".tasks")
-    check readFile(repo / ".tasks" / ".gitkeep") == ""
-    check findTaskDir(repo / "sub").get == repo / ".tasks"
+    check initIn(repo / "sub").get ==
+      @[
+        createDirectory(repo / ".tasks"),
+        writeTo(repo / ".tasks" / ".gitkeep", ""),
+        say("Created the task directory at " & repo / ".tasks"),
+      ]
 
-  test "running it again is not an error":
-    let repo = freshRepo("init-again")
-    check nimject("init", repo).code == 0
-    writeFile(repo / ".tasks" / "aaaaa-t.md", "kept")
-    check nimject("init", repo) ==
-      ("The task directory is already at " & repo / ".tasks", 0)
-    check readFile(repo / ".tasks" / "aaaaa-t.md") == "kept"
+  test "running it again changes nothing":
+    let repo = freshTaskRepo("init-again")
+    check initIn(repo).get ==
+      @[say("The task directory is already at " & repo / ".tasks")]
 
   test "refuses a file in the way":
     let repo = freshRepo("init-file")
     writeFile(repo / ".tasks", "")
-    check nimject("init", repo) ==
-      ("nimject: " & repo / ".tasks" & " exists and is not a directory", 1)
+    check initIn(repo).error == repo / ".tasks" & " exists and is not a directory"
 
   test "refuses outside a git repository":
     let dir = freshDir("init-outside")
+    check initIn(dir).error == "not inside a git repository: " & dir
+
+suite "nimject init, end to end":
+  test "the directory is there afterwards, and a second run keeps what it holds":
+    let repo = freshRepo("init-e2e")
+    check nimject("init", repo) ==
+      ("Created the task directory at " & repo / ".tasks", 0)
+    check readFile(repo / ".tasks" / ".gitkeep") == ""
+    writeFile(repo / ".tasks" / "aaaaa-t.md", "kept")
+    check nimject("init", repo).code == 0
+    check readFile(repo / ".tasks" / "aaaaa-t.md") == "kept"
+
+  test "a refusal exits 1 with the reason":
+    let dir = freshDir("init-e2e-outside")
     check nimject("init", dir) == ("nimject: not inside a git repository: " & dir, 1)
-    check not dirExists(dir / ".tasks")

@@ -1,10 +1,8 @@
-import ./sysio
-import ./effects
-import ./cli
 import results
-import ./taskdir
-import ./commands/init
-import ./commands/add
+import ./cli
+import ./effects
+import ./sysio
+import ./commands/[add, init]
 
 const
   NimblePkgVersion {.strdefine.} = "unknown"
@@ -13,30 +11,7 @@ const
     version = NimblePkgVersion,
     header = "nimject - tasks for coding agents, kept as Markdown in the repository",
     footer = "See design-doc.md for the contract.",
-    commands = @[
-      initCommand(
-        name = "init",
-        summary = "Create the task directory at the root of the repository.",
-        handler = proc(call: tuple[], effects: var Effects): Result[int, string] =
-          ?cmdInit(?currentDirectory(), effects)
-          ok(0),
-      ),
-      initCommand(
-        name = "add",
-        summary = "Create an open task and print its id.",
-        arguments = @[
-          ArgumentSpec(
-            name: "title",
-            help: "the task's title, or - to read a whole task from stdin",
-          )
-        ],
-        handler = proc(
-            call: tuple[title: string], effects: var Effects
-        ): Result[int, string] =
-          ?cmdAdd(?findTaskDir(?currentDirectory()), call.title, effects)
-          ok(0),
-      ),
-    ],
+    commands = @[InitCommand, AddCommand],
   )
 
 proc dispatch(args: seq[string], effects: var Effects): Result[int, string] =

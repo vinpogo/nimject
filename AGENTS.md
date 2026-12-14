@@ -32,17 +32,45 @@
   invariants. No module names, algorithms or tuned values in it.
 - Change it only when the contract changes, in the same commit as the code.
 
+## Architecture
+
+Layers, from the inside out. A module imports only from its own layer or
+the ones above it in this list.
+
+- `src/core/`: the domain, pure. The task model (`task.nim`), ids and file
+  names (`ids.nim`), the text format (`taskformat.nim`). No I/O, no effects,
+  no git.
+- `src/sysio.nim`, `src/gitutils.nim`: the only modules that touch the
+  operating system or run git. Everything returns `Result`.
+- `src/effects.nim`: the changes a command asks for, as data. `perform` is
+  the only place files are written or deleted; `describe` says what an
+  effect would do.
+- `src/store.nim`: the task directory. Finding it, reading its files
+  (`entries`, `resolve` by id or prefix, `taskFiles`, `problems`), and the
+  effects that change it (`save`, `remove`, `newTaskFile`). A task saved
+  again keeps the file it was read from.
+- `src/context.nim`: what a command takes from the world: working
+  directory, the time of the run, randomness, stdin. Commands never call
+  `getTime`, read stdin or draw random bytes themselves.
+- `src/commands/<name>.nim`: one command per module, exporting
+  `cmd<Name>(ctx, …, effects)` and the `<Name>Command` the CLI lists. A new
+  command is a new module and one entry in `src/nimject.nim`.
+- `src/cli.nim`: the command-line parser, shared with nimver. Keep nimject
+  specifics out of it.
+
 ## Every command is a pipeline
 
 - A command reads what it needs and returns a nim-results
   `Result[T, string]`. It never prints, writes a file or deletes one itself:
-  it queues `Effect`s (`src/effects.nim`), and `run` in `src/nimject.nim`
-  performs them once the command is done. `--dry-run` prints the queue
-  instead.
+  it queues `Effect`s, and `run` in `src/nimject.nim` performs them once the
+  command is done. `--dry-run` describes the queue instead.
 - Queue a change only after the command's last step that can fail.
 - nimject's own code does not raise. Return `err(...)`, chain with `?`, and
   wrap a standard library call that raises in
   `catch(...).mapErr(e => e.msg)`. Defects are the exception.
+- Test a command by calling `cmd<Name>` with `testContext` (tests/support.nim)
+  and comparing the effects it queued. Keep end-to-end tests that run the
+  binary to a few per command.
 
 ## Everyday conventions
 

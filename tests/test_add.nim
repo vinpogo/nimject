@@ -1,93 +1,41 @@
-import std/[algorithm, options, os, sequtils, strutils, unittest]
+import std/[options, os, sequtils, strutils, unittest]
 import results
-import task
+import effects
 import commands/add
+import core/[ids, task, taskformat]
 import support
 
-proc fixedBytes(values: seq[seq[byte]]): RandomBytes =
-  var calls = 0
-  result = proc(count: int): Result[seq[byte], string] =
-    let bytes = values[min(calls, values.high)]
-    inc calls
-    ok(bytes)
-
-suite "ids":
-  test "each random byte picks a character, modulo the alphabet's 32":
-    let id = freshId(@[], fixedBytes(@[@[0'u8, 31, 32, 255, 100]])).get
-    check id == "0z0z4"
-    check isValidId(id)
-
-  test "a taken id is drawn again":
-    let bytes = fixedBytes(@[@[0'u8, 0, 0, 0, 0], @[1'u8, 1, 1, 1, 1]])
-    check freshId(@["00000"], bytes).get == "11111"
-
-  test "giving up when every draw is taken":
-    check freshId(@["00000"], fixedBytes(@[@[0'u8, 0, 0, 0, 0]])).error.startsWith(
-      "found no free id"
-    )
-
-  test "a file only misnamed still takes its id":
-    let repo = freshTaskRepo("taken-ids")
-    writeFile(repo / ".tasks" / "k7m2q-ok.md", "")
-    writeFile(repo / ".tasks" / "aaaaa.md", "")
-    writeFile(repo / ".tasks" / "README.md", "")
-    check takenIds(repo / ".tasks").get.sorted == @["aaaaa", "k7m2q"]
-
-suite "drafts":
-  test "source is manual unless given":
-    let draft = parseDraft("---\ntitle: T\n---\nbody\n").get
-    check draft.title == "T"
-    check draft.source == srcManual
-    check draft.body == "body\n"
-
-  test "every key a draft may hold":
-    let draft = parseDraft(
-      "---\ntitle: T\nsource: harvest\norigin: o\nrelated: [a]\ndone_when:\n  - d\n---\n"
-    ).get
-    check draft.source == srcHarvest
-    check draft.origin == some("o")
-    check draft.related == @["a"]
-    check draft.doneWhen == @["d"]
-
-  test "keys nimject fills in are refused":
-    check parseDraft("---\ntitle: T\nid: k7m2q\n---\n").error == "unknown key 'id'"
-    check parseDraft("---\ntitle: T\nstatus: open\n---\n").error ==
-      "unknown key 'status'"
-    check parseDraft("---\nsource: manual\n---\n").error == "title: missing"
-
-  test "a draft becomes an open task":
-    let draft = Draft(title: "T", source: srcConversation, related: @["a"], body: "b")
-    let task = newTask(draft, "k7m2q", "2026-12-14T13:02:11Z")
-    check task.status == stOpen
-    check task.created == "2026-12-14T13:02:11Z"
-    check task.updated == task.created
-    check task.related == @["a"]
-    check parseTask(renderTask(task)).get == task
+proc addIn(dir, title: string, stdin = ""): Result[Effects, string] =
+  var effects: Effects
+  ?cmdAdd(testContext(dir, stdin), title, effects)
+  ok(effects)
 
 suite "nimject add":
-  test "a title becomes an open task, and its id is printed":
+  test "a title becomes an open task, and its id is said":
     let repo = freshTaskRepo("add-title")
-    let added = nimject("add 'Retry on 429: sync client'", repo)
-    check added.code == 0
-    let id = added.output.lastLine
-    let files = taskFiles(repo)
-    check files == @[repo / ".tasks" / id & "-retry-on-429-sync-client.md"]
-    let task = readTask(files[0]).get
-    check task.title == "Retry on 429: sync client"
-    check task.status == stOpen
-    check task.source == srcManual
-    check isTimestamp(task.created)
-    check task.updated == task.created
-    check task.body == ""
+    let path = repo / ".tasks" / "m7k2q-retry-on-429-sync-client.md"
+    let effects = addIn(repo, "  Retry on 429: sync client ").get
+    check effects.len == 2
+    check effects[0].kind == ekWrite
+    check effects[0].path == path
+    check effects[1] == say("m7k2q")
+    let task = parseTask(effects[0].text).get
+    check task ==
+      Task(
+        id: "m7k2q",
+        title: "Retry on 429: sync client",
+        status: stOpen,
+        created: TestNow,
+        updated: TestNow,
+        source: srcManual,
+      )
 
   test "a whole task from stdin":
     let repo = freshTaskRepo("add-stdin")
     let input =
       "---\ntitle: From stdin\nsource: conversation\nrelated: [src/a.nim]\n---\n## Why\nBecause.\n"
-    let added = nimject("add -", repo, input)
-    check added.code == 0
-    let task = readTask(taskFiles(repo)[0]).get
-    check task.id == added.output.lastLine
+    let task = parseTask(addIn(repo, StdinTitle, input).get[0].text).get
+    check task.title == "From stdin"
     check task.source == srcConversation
     check task.related == @["src/a.nim"]
     check task.body == "## Why\nBecause.\n"
@@ -95,29 +43,46 @@ suite "nimject add":
   test "from a subdirectory, into the task directory at the root":
     let repo = freshTaskRepo("add-subdir")
     createDir(repo / "src" / "deep")
-    check nimject("add 'From below'", repo / "src" / "deep").code == 0
-    check taskFiles(repo).len == 1
+    check addIn(repo / "src" / "deep", "From below").get[0].path.parentDir ==
+      repo / ".tasks"
 
-  test "every task gets its own id":
-    let repo = freshTaskRepo("add-many")
+  test "an id some file already takes is drawn again":
+    let repo = freshTaskRepo("add-taken")
+    writeFile(repo / ".tasks" / "m7k2q.md", "misnamed, but taken")
+    var effects: Effects
+    let context =
+      testContext(repo, draws = @[@[20'u8, 7, 19, 2, 23], @[0'u8, 0, 0, 0, 1]])
+    check cmdAdd(context, "Second", effects).isOk
+    check effects[1] == say("00001")
+
+  test "refusals queue nothing":
+    let repo = freshTaskRepo("add-refused")
+    check addIn(repo, "  ").error == "title: must not be empty"
+    check addIn(repo, StdinTitle, "no frontmatter\n").error ==
+      "stdin: does not begin with a `---` line"
+    check addIn(repo, StdinTitle, "---\ntitle: T\nstatus: done\n---\n").error ==
+      "stdin: unknown key 'status'"
+
+  test "without a task directory":
+    check addIn(freshRepo("add-no-dir"), "Lost").error ==
+      "no task directory here or above; run `nimject init` to create one"
+
+suite "nimject add, end to end":
+  test "tasks land in the task directory, each with its own id":
+    let repo = freshTaskRepo("add-e2e")
     for i in 1 .. 20:
       check nimject("add 'Task " & $i & "'", repo).code == 0
     let ids = taskFiles(repo).mapIt(it.extractFilename[0 ..< IdLength])
     check ids.len == 20
     check ids.deduplicate.len == 20
 
-  test "refusals write nothing":
-    let repo = freshTaskRepo("add-refused")
-    check nimject("add '  '", repo).output.lastLine ==
-      "nimject: title: must not be empty"
-    check nimject("add -", repo, "no frontmatter\n").output.lastLine ==
-      "nimject: stdin: does not begin with a `---` line"
-    check nimject("add -", repo, "---\ntitle: T\nstatus: done\n---\n").code == 1
-    check taskFiles(repo).len == 0
+  test "stdin, and the id printed is the file's":
+    let repo = freshTaskRepo("add-e2e-stdin")
+    let added = nimject("add -", repo, "---\ntitle: Piped\n---\nbody\n")
+    check added.code == 0
+    check taskFiles(repo) == @[repo / ".tasks" / added.output.lastLine & "-piped.md"]
 
-  test "without a task directory":
-    let repo = freshRepo("add-no-dir")
-    let added = nimject("add 'Lost'", repo)
-    check added.code == 1
-    check added.output.lastLine ==
-      "nimject: no task directory here or above; run `nimject init` to create one"
+  test "a refusal writes nothing and exits 1":
+    let repo = freshTaskRepo("add-e2e-refused")
+    check nimject("add '  '", repo) == ("nimject: title: must not be empty", 1)
+    check taskFiles(repo).len == 0

@@ -1,53 +1,13 @@
-## A task file (design-doc §5): its name, its frontmatter and its body, read
-## leniently and written in canonical form.
+## Task files as text (design-doc §5.2 to §5.4): YAML frontmatter read
+## leniently, written in canonical form. Pure: no I/O.
 
-import std/[options, sequtils, strutils, sugar, tables, times]
+import std/[options, sequtils, strutils, sugar, tables]
 import results
 import yaml, yaml/dom
-import ./sysio
-
-type
-  Status* = enum
-    stOpen = "open"
-    stActive = "active"
-    stSuspected = "suspected"
-
-  Source* = enum
-    srcManual = "manual"
-    srcConversation = "conversation"
-    srcHarvest = "harvest"
-    srcImport = "import"
-
-  Evidence* = object
-    commit*: string
-    reason*: string
-
-  Task* = object
-    id*: string
-    title*: string
-    status*: Status
-    created*: string
-    updated*: string
-    source*: Source
-    origin*: Option[string]
-    related*: seq[string]
-    doneWhen*: seq[string]
-    evidence*: seq[Evidence]
-    body*: string ## Everything after the closing `---` line, byte for byte.
-
-  Draft* = object ## What whoever adds a task says about it (§7, `add`).
-    title*: string
-    source*: Source
-    origin*: Option[string]
-    related*: seq[string]
-    doneWhen*: seq[string]
-    body*: string
+import ./ids
+import ./task
 
 const
-  IdAlphabet* = "0123456789abcdefghjkmnpqrstvwxyz"
-  IdLength* = 5
-  MaxSlugLength* = 40
-  FallbackSlug = "task"
   Delimiter = "---"
   Keys = [
     "id", "title", "status", "created", "updated", "source", "origin", "related",
@@ -56,60 +16,7 @@ const
   OptionalKeys = ["origin", "related", "done_when", "evidence"]
   DraftKeys = ["title", "source", "origin", "related", "done_when"]
   EvidenceKeys = ["commit", "reason"]
-  TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
   NullScalars = ["", "~", "null", "Null", "NULL"]
-
-func isValidId*(s: string): bool =
-  s.len == IdLength and s.allIt(it in IdAlphabet)
-
-func isValidSlug(s: string): bool =
-  s.len in 1 .. MaxSlugLength and
-    s.split('-').allIt(it.len > 0 and it.allIt(it in {'a' .. 'z', '0' .. '9'}))
-
-func slugFor*(title: string): string =
-  ## The title's ASCII words, lowercased and joined by `-`, as many as fit.
-  var words: seq[string]
-  var word = ""
-  for c in title.toLowerAscii & " ":
-    if c in {'a' .. 'z', '0' .. '9'}:
-      word.add(c)
-    elif word.len > 0:
-      words.add(word)
-      word = ""
-  for w in words:
-    let grown =
-      if result.len == 0:
-        w
-      else:
-        result & "-" & w
-    if grown.len > MaxSlugLength:
-      break
-    result = grown
-  if result.len == 0:
-    result = FallbackSlug
-
-func taskFileName*(id, slug: string): string =
-  id & "-" & slug & ".md"
-
-func idOfFileName*(name: string): Option[string] =
-  ## The id a task file is named for, or none when `name` is not named like a
-  ## task.
-  if not name.endsWith(".md"):
-    return
-  let stem = name[0 ..^ 4]
-  if stem.len < IdLength + 2 or stem[IdLength] != '-':
-    return
-  let id = stem[0 ..< IdLength]
-  if isValidId(id) and isValidSlug(stem[IdLength + 1 ..^ 1]):
-    some(id)
-  else:
-    none(string)
-
-proc isTimestamp*(s: string): bool =
-  s.len == 20 and catch(parse(s, TimestampFormat, utc())).isOk
-
-proc timestampOf*(t: Time): string =
-  t.utc.format(TimestampFormat)
 
 func withoutCr(line: string): string =
   if line.endsWith('\r'):
@@ -284,7 +191,8 @@ proc parseDraft*(raw: string): Result[Draft, string] =
   ## origin, related and done_when, then the body. Source is `manual` unless
   ## it says otherwise.
   let (fields, body) = ?frontmatterOf(raw, DraftKeys, ["title"])
-  var draft = Draft(title: ?lineIn(fields["title"], "title"), body: body)
+  var draft =
+    Draft(title: ?lineIn(fields["title"], "title"), source: srcManual, body: body)
   if "source" in fields and not fields["source"].isNull:
     draft.source = ?enumIn(fields["source"], "source", Source)
   if "origin" in fields:
@@ -294,21 +202,6 @@ proc parseDraft*(raw: string): Result[Draft, string] =
   if "done_when" in fields:
     draft.doneWhen = ?linesIn(fields["done_when"], "done_when")
   ok(draft)
-
-func newTask*(draft: Draft, id, now: string): Task =
-  ## The open task `draft` becomes, created `now`.
-  Task(
-    id: id,
-    title: draft.title,
-    status: stOpen,
-    created: now,
-    updated: now,
-    source: draft.source,
-    origin: draft.origin,
-    related: draft.related,
-    doneWhen: draft.doneWhen,
-    body: draft.body,
-  )
 
 func readsAsOtherThanText(s: string): bool =
   s.toLowerAscii in ["null", "~", "true", "false", "yes", "no", "on", "off", "y", "n"] or
@@ -376,16 +269,3 @@ func renderTask*(task: Task): string =
       lines.add("    reason: " & scalar(e.reason))
   lines.add(Delimiter)
   lines.join("\n") & "\n" & task.body
-
-proc readTask*(path: string): Result[Task, string] =
-  ## The task in the file at `path`, whose name must carry its id. Errors name
-  ## the file.
-  let name = extractFilename(path)
-  let maybeId = idOfFileName(name)
-  if maybeId.isNone:
-    return err(path & ": not named like a task, <id>-<slug>.md")
-  let raw = ?readFileContents(path).mapErr(e => path & ": " & e)
-  let task = ?parseTask(raw).mapErr(e => path & ": " & e)
-  if task.id != maybeId.get:
-    return err(path & ": id: '" & task.id & "' does not match the file name")
-  ok(task)

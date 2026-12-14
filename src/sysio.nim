@@ -2,6 +2,9 @@
 ## Result rather than raising.
 
 import std/[os, osproc, streams, sugar, sysrand]
+
+when defined(posix):
+  from std/posix import fsync
 import results
 export
   os.`/`, os.parentDir, os.extractFilename, os.isAbsolute, os.splitFile,
@@ -12,22 +15,33 @@ type CommandResult* = object
   errorOutput*: string ## Empty when the command ran with `mergeErrors`.
   exitCode*: int
 
-const ExecutablePermissions = {
-  fpUserRead, fpUserWrite, fpUserExec, fpGroupRead, fpGroupExec, fpOthersRead,
-  fpOthersExec,
-}
-
 proc readFileContents*(path: string): Result[string, string] =
   catch(readFile(path)).mapErr(e => e.msg)
 
+proc writeAtomically(path, contents: string) =
+  let temporary = path & "." & $getCurrentProcessId() & ".tmp"
+  try:
+    let file = open(temporary, fmWrite)
+    try:
+      file.write(contents)
+      file.flushFile()
+      when defined(posix):
+        if fsync(file.getOsFileHandle()) != 0:
+          raiseOSError(osLastError(), temporary)
+    finally:
+      file.close()
+    moveFile(temporary, path)
+  except CatchableError:
+    discard tryRemoveFile(temporary)
+    raise
+
 proc writeFileContents*(path, contents: string): Result[void, string] =
-  catch(writeFile(path, contents)).mapErr(e => e.msg)
+  ## Atomic: whoever reads `path` meanwhile sees the old contents or the new,
+  ## never a part. Agents run side by side.
+  catch(writeAtomically(path, contents)).mapErr(e => e.msg)
 
 proc pathExists*(path: string): bool =
   fileExists(path) or dirExists(path)
-
-proc fileAt*(path: string): bool =
-  fileExists(path)
 
 proc directoryAt*(path: string): bool =
   dirExists(path)
@@ -37,9 +51,6 @@ proc makeDirectory*(path: string): Result[void, string] =
 
 proc deleteFile*(path: string): Result[void, string] =
   catch(removeFile(path)).mapErr(e => e.msg)
-
-proc makeExecutable*(path: string): Result[void, string] =
-  catch(setFilePermissions(path, ExecutablePermissions)).mapErr(e => e.msg)
 
 proc regularFilesIn(directory: string): seq[string] =
   for entryKind, entryPath in walkDir(directory):
@@ -83,9 +94,6 @@ proc realPath*(path: string): Result[string, string] =
 
 proc cliArgs*(): seq[string] =
   commandLineParams()
-
-proc executablePath*(): string =
-  getAppFilename()
 
 proc writeError*(message: string) =
   stderr.writeLine(message)

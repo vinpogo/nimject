@@ -12,9 +12,11 @@ default:
 setup:
     nimble setup -y
 
+version := `sed -n 's/^version *= *"\(.*\)"$/\1/p' nimject.nimble`
+
 # Build ./nimject
 build:
-    nim c --hints:off -o:nimject src/nimject.nim
+    nim c --hints:off -d:NimblePkgVersion={{ version }} -o:nimject src/nimject.nim
 
 # Build ./nimject, then run every test suite, or only those given; fails when any suite fails
 test *suites: build

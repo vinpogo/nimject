@@ -2,12 +2,19 @@
 ## the checkout, so a test never finds the checkout's own repository or task
 ## directory. Set `NIMJECT_TEST_DIR` to put them elsewhere.
 ##
-## The end-to-end tests run the `nimject` binary at the project root:
-## `just test` builds it first.
+## Command tests call the command with a `testContext` and check the effects it
+## queues; only a few end-to-end tests run the `nimject` binary at the project
+## root, which `just test` builds first.
 
 import std/[os, osproc, strutils]
+import results
+import context
+import effects
+import core/ids
 
-const ProjectRoot* = currentSourcePath().parentDir().parentDir()
+const
+  ProjectRoot* = currentSourcePath().parentDir().parentDir()
+  TestNow* = "2026-12-14T13:02:11Z"
 
 let testRoot* =
   if existsEnv("NIMJECT_TEST_DIR"):
@@ -32,6 +39,31 @@ proc freshTaskRepo*(name: string): string =
   result = freshRepo(name)
   createDir(result / ".tasks")
 
+proc fixedBytes*(draws: seq[seq[byte]]): RandomBytes =
+  ## Each call answers the next draw, the last one again once they run out.
+  var calls = 0
+  result = proc(count: int): Result[seq[byte], string] =
+    let bytes = draws[min(calls, draws.high)]
+    inc calls
+    ok(bytes)
+
+proc testContext*(
+    workingDir: string, stdin = "", draws = @[@[20'u8, 7, 19, 2, 23]]
+): Context =
+  ## At `TestNow`, with `stdin` and random bytes that draw the id `m7k2q`.
+  Context(
+    workingDir: workingDir,
+    now: TestNow,
+    randomBytes: fixedBytes(draws),
+    readStdin: proc(): Result[string, string] =
+      ok(stdin),
+  )
+
+proc taskText*(extra = "", body = ""): string =
+  ## A valid task file, id `k7m2q`, with `extra` frontmatter lines.
+  "---\nid: k7m2q\ntitle: T\nstatus: open\ncreated: 2026-12-14T13:02:11Z\n" &
+    "updated: 2026-12-14T13:02:11Z\nsource: manual\n" & extra & "---\n" & body
+
 proc nimject*(
     arguments: string, dir: string, input = ""
 ): tuple[output: string, code: int] =
@@ -45,10 +77,16 @@ proc nimject*(
   (output.strip(leading = false), code)
 
 proc taskFiles*(repo: string): seq[string] =
-  ## The files of the repository's task directory, `.gitkeep` left out.
+  ## The files of the repository's task directory, dotfiles left out.
   for kind, path in walkDir(repo / ".tasks"):
     if kind == pcFile and not path.extractFilename.startsWith("."):
       result.add(path)
 
 proc lastLine*(output: string): string =
   output.strip.splitLines[^1]
+
+func written*(effects: Effects): seq[Effect] =
+  ## The effects that change files.
+  for effect in effects:
+    if effect.changesFiles:
+      result.add(effect)
