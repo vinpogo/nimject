@@ -10,7 +10,7 @@ related:
   - tests/fixtures/claude-code-tasks.jsonl
 done_when:
   - "`harvest --transcript <path>` files every unfinished todo of the latest list (§8)"
-  - "tests/fixtures/claude-code-tasks.jsonl yields exactly the two tasks its README names"
+  - tests/fixtures/claude-code-tasks.jsonl yields exactly the two tasks its README names
   - running it twice files nothing new, also after the task was closed
 ---
 ## Why
