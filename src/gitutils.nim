@@ -22,3 +22,15 @@ proc findRepoRoot*(start: string): Result[string, string] =
   if ran.exitCode != 0:
     return err("not inside a git repository: " & start)
   realPath(ran.output.strip())
+
+proc commitHash*(repoRoot, revision: string): Result[string, string] =
+  ## The full hash of the commit `revision` names in the repository.
+  let refusal = "'" & revision & "' names no commit here"
+  if revision.len == 0 or revision.startsWith("-"):
+    return err(refusal)
+  let ran = ?runCommand(
+    "git", @["-C", repoRoot, "rev-parse", "--verify", "--quiet", revision & "^{commit}"]
+  )
+  if ran.exitCode != 0:
+    return err(refusal)
+  ok(ran.output.strip())

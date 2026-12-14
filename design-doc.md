@@ -135,13 +135,16 @@ back its canonical form.
 
 ## 6. Lifecycle
 
-```
-open ──start──▶ active
- ▲  ╲             │
- │   ╲──suspect──▶ suspected
- └──reopen────────┘
-open / active / suspected ──done / drop──▶ (file deleted)
-```
+| Move | From | To |
+|---|---|---|
+| `start` | `open`, `suspected` | `active` |
+| `suspect` | any | `suspected`, adding evidence |
+| `reopen` | `active`, `suspected` | `open` |
+| `done`, `drop` | any | closed: the file is deleted |
+
+Any other move is refused and changes nothing. Every move sets `updated`.
+Evidence belongs to `suspected`: `suspect` adds to it, also on a task that
+is suspected already, and `start` and `reopen` drop it.
 
 - `open`: known, not being worked on.
 - `active`: being worked on.
@@ -170,10 +173,10 @@ in JSON is an object with every key of §5.2, spelled as in the file, and
 | `add <title>` | create an open task; see below |
 | `list [--status <s>]` | the open tasks, newest first |
 | `show <id>` | one task; for a closed task, its last content and the commit that closed it |
-| `start <id>` | `open` or `suspected` → `active` |
-| `suspect <id> --commit <rev> --reason <text>` | → `suspected`, adding evidence |
-| `reopen <id>` | → `open`, dropping evidence |
-| `done <id>` / `drop <id>` | delete the task file |
+| `start <id>` | move to `active` (§6) |
+| `suspect <id> --commit <rev> --reason <text>` | move to `suspected`, adding evidence (§6) |
+| `reopen <id>` | move to `open` (§6) |
+| `done <id>` / `drop <id>` | close the task: delete its file (§6) |
 | `lint [--fix]` | check every file in the task directory against §4 and §5; see below |
 | `harvest --transcript <path>` | file the transcript's unfinished todos (§8) |
 | `reconcile` | gather evidence for every open task (§9) |
@@ -184,6 +187,14 @@ in JSON is an object with every key of §5.2, spelled as in the file, and
 `source` is `manual` unless given. nimject fills in `id`, `status`,
 `created` and `updated`, and prints the new id. A refused task writes
 nothing.
+
+`start`, `suspect` and `reopen` write the task back to the file it was
+read from, in canonical form, and print `<id>: <from> → <to>`. `suspect`
+needs both options: `--commit` must name a commit of the repository, and
+the evidence records that commit's full hash; `--reason` is one line.
+`done` and `drop` print `<id>: done` (or `dropped`), the path of the file
+deleted, relative to the repository root, and a reminder to commit the
+deletion together with the work.
 
 `lint` reports every problem it finds, one line each as `<path>: <problem>`,
 the path relative to the repository root, sorted by path: a file that does
