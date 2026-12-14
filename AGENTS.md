@@ -38,7 +38,8 @@ Layers, from the inside out. A module imports only from its own layer or
 the ones above it in this list.
 
 - `src/core/`: the domain, pure. The task model (`task.nim`), ids and file
-  names (`ids.nim`), the text format (`taskformat.nim`). No I/O, no effects,
+  names (`ids.nim`), the text format (`taskformat.nim`), tasks as JSON
+  (`taskjson.nim`, the one shape every `--json` uses). No I/O, no effects,
   no git.
 - `src/sysio.nim`, `src/gitutils.nim`: the only modules that touch the
   operating system or run git. Everything returns `Result`.
@@ -65,6 +66,8 @@ the ones above it in this list.
   it queues `Effect`s, and `run` in `src/nimject.nim` performs them once the
   command is done. `--dry-run` describes the queue instead.
 - Queue a change only after the command's last step that can fail.
+- `--json` output is one JSON document queued with `say`; anything else for
+  people goes to stderr with `warn`.
 - nimject's own code does not raise. Return `err(...)`, chain with `?`, and
   wrap a standard library call that raises in
   `catch(...).mapErr(e => e.msg)`. Defects are the exception.

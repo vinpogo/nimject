@@ -159,7 +159,9 @@ as another agent, sees it as it was or as it is now, never in part.
 
 Commands that change files accept `--dry-run`: they print what they would
 write or delete and change nothing. Commands that print data accept
-`--json`, which prints only JSON on stdout; warnings stay on stderr.
+`--json`, which prints only JSON on stdout; warnings stay on stderr. A task
+in JSON is an object with every key of §5.2, spelled as in the file, and
+`body`: an absent `origin` is `null`, an absent list `[]`.
 
 | Command | Does |
 |---|---|
