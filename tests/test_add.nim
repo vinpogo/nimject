@@ -1,4 +1,4 @@
-import std/[options, os, sequtils, strutils, unittest]
+import std/[options, os, sequtils, unittest]
 import results
 import effects
 import commands/add
