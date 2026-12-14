@@ -1,7 +1,7 @@
 ## Filesystem, process and CLI primitives. Whatever can fail answers with a
 ## Result rather than raising.
 
-import std/[os, osproc, streams, sugar]
+import std/[os, osproc, streams, sugar, sysrand]
 import results
 export
   os.`/`, os.parentDir, os.extractFilename, os.isAbsolute, os.splitFile,
@@ -82,3 +82,14 @@ proc executablePath*(): string =
 
 proc writeError*(message: string) =
   stderr.writeLine(message)
+
+proc currentDirectory*(): Result[string, string] =
+  ## With symbolic links resolved, as git reports the repository root.
+  catch(expandFilename(getCurrentDir())).mapErr(e => e.msg)
+
+proc readStdin*(): Result[string, string] =
+  catch(stdin.readAll()).mapErr(e => e.msg)
+
+proc randomBytes*(count: int): Result[seq[byte], string] =
+  ## From the operating system's source of randomness.
+  catch(urandom(count)).mapErr(e => e.msg)

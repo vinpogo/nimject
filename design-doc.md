@@ -56,8 +56,9 @@ and collects evidence; the calling agent judges.
 - A file is named `<id>-<slug>.md`.
 - `<id>` is 5 characters from the alphabet
   `0123456789abcdefghjkmnpqrstvwxyz` (Crockford base32, lowercase), chosen
-  at random when the task is created. Random ids let tasks created on
-  different branches merge without colliding.
+  at random when the task is created, never one a file in the task
+  directory already starts with. Random ids let tasks created on different
+  branches merge without colliding.
 - `<slug>` is lowercase ASCII words joined by `-`, taken from the title
   when the task is created, at most 40 characters; `task` when the title has
   no ASCII letters or digits. It only makes listings
@@ -170,8 +171,10 @@ write or delete and change nothing. Commands that print data accept
 
 `add` takes the title as an argument, or a whole task from stdin with
 `add -`: Markdown with frontmatter holding any of `title`, `related`,
-`done_when`, `source` and `origin`, and a body. nimject fills in `id`,
-`status`, `created` and `updated`, and prints the new id.
+`done_when`, `source` and `origin`, and a body; any other key is refused.
+`source` is `manual` unless given. nimject fills in `id`, `status`,
+`created` and `updated`, and prints the new id. A refused task writes
+nothing.
 
 Exit codes: `0` success, `1` usage error or failure, `2` `lint` found
 problems.

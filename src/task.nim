@@ -35,6 +35,14 @@ type
     evidence*: seq[Evidence]
     body*: string ## Everything after the closing `---` line, byte for byte.
 
+  Draft* = object ## What whoever adds a task says about it (§7, `add`).
+    title*: string
+    source*: Source
+    origin*: Option[string]
+    related*: seq[string]
+    doneWhen*: seq[string]
+    body*: string
+
 const
   IdAlphabet* = "0123456789abcdefghjkmnpqrstvwxyz"
   IdLength* = 5
@@ -45,6 +53,8 @@ const
     "id", "title", "status", "created", "updated", "source", "origin", "related",
     "done_when", "evidence",
   ]
+  OptionalKeys = ["origin", "related", "done_when", "evidence"]
+  DraftKeys = ["title", "source", "origin", "related", "done_when"]
   EvidenceKeys = ["commit", "reason"]
   TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
   NullScalars = ["", "~", "null", "Null", "NULL"]
@@ -147,13 +157,18 @@ proc stringIn(node: YamlNode, key: string): Result[string, string] =
     return err(key & ": must be text, not " & describe(node))
   ok(node.content)
 
-proc lineIn(node: YamlNode, key: string): Result[string, string] =
-  let text = (?stringIn(node, key)).strip
-  if text.len == 0:
+func checkedLine*(text, key: string): Result[string, string] =
+  ## `text` without surrounding whitespace, when that is a single line that is
+  ## not empty.
+  let line = text.strip
+  if line.len == 0:
     return err(key & ": must not be empty")
-  if text.anyIt(it in {'\n', '\r'}):
+  if line.anyIt(it in {'\n', '\r'}):
     return err(key & ": must be a single line")
-  ok(text)
+  ok(line)
+
+proc lineIn(node: YamlNode, key: string): Result[string, string] =
+  checkedLine(?stringIn(node, key), key)
 
 proc enumIn[E: enum](node: YamlNode, key: string, _: typedesc[E]): Result[E, string] =
   let text = ?stringIn(node, key)
@@ -215,7 +230,10 @@ proc evidenceIn(node: YamlNode, key: string): Result[seq[Evidence], string] =
     )
   ok(evidence)
 
-proc parseTask*(raw: string): Result[Task, string] =
+proc frontmatterOf(
+    raw: string, known, required: openArray[string]
+): Result[tuple[fields: Table[string, YamlNode], body: string], string] =
+  ## The frontmatter's keys, those with an empty value left out, and the body.
   let (yamlSource, body) = ?splitFrontmatter(raw)
   if yamlSource.strip.len == 0:
     return err("frontmatter is empty")
@@ -224,13 +242,17 @@ proc parseTask*(raw: string): Result[Task, string] =
   )
   if root.kind != yMapping:
     return err("frontmatter must be a mapping, not " & describe(root))
-  var fields = ?fieldsOf(root, Keys, "")
-  for key in ["origin", "related", "done_when", "evidence"]:
+  var fields = ?fieldsOf(root, known, "")
+  for key in OptionalKeys:
     if key in fields and fields[key].isNull:
       fields.del(key)
-  for required in Keys[0 .. 5]:
-    if required notin fields or fields[required].isNull:
-      return err(required & ": missing")
+  for key in required:
+    if key notin fields or fields[key].isNull:
+      return err(key & ": missing")
+  ok((fields, body))
+
+proc parseTask*(raw: string): Result[Task, string] =
+  let (fields, body) = ?frontmatterOf(raw, Keys, Keys[0 .. 5])
   let id = ?lineIn(fields["id"], "id")
   if not isValidId(id):
     return err(
@@ -256,6 +278,37 @@ proc parseTask*(raw: string): Result[Task, string] =
   if task.status == stSuspected and task.evidence.len == 0:
     return err("evidence: a suspected task needs at least one")
   ok(task)
+
+proc parseDraft*(raw: string): Result[Draft, string] =
+  ## A task as `add -` reads it: frontmatter with a title and any of source,
+  ## origin, related and done_when, then the body. Source is `manual` unless
+  ## it says otherwise.
+  let (fields, body) = ?frontmatterOf(raw, DraftKeys, ["title"])
+  var draft = Draft(title: ?lineIn(fields["title"], "title"), body: body)
+  if "source" in fields and not fields["source"].isNull:
+    draft.source = ?enumIn(fields["source"], "source", Source)
+  if "origin" in fields:
+    draft.origin = some(?lineIn(fields["origin"], "origin"))
+  if "related" in fields:
+    draft.related = ?linesIn(fields["related"], "related")
+  if "done_when" in fields:
+    draft.doneWhen = ?linesIn(fields["done_when"], "done_when")
+  ok(draft)
+
+func newTask*(draft: Draft, id, now: string): Task =
+  ## The open task `draft` becomes, created `now`.
+  Task(
+    id: id,
+    title: draft.title,
+    status: stOpen,
+    created: now,
+    updated: now,
+    source: draft.source,
+    origin: draft.origin,
+    related: draft.related,
+    doneWhen: draft.doneWhen,
+    body: draft.body,
+  )
 
 func readsAsOtherThanText(s: string): bool =
   s.toLowerAscii in ["null", "~", "true", "false", "yes", "no", "on", "off", "y", "n"] or

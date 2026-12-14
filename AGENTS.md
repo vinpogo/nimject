@@ -16,7 +16,10 @@
 - The work on nimject lives in `.tasks/`. Read it before starting, and pick
   a task rather than inventing work.
 - Until the commands exist, edit task files by hand, following
-  design-doc.md §5. Once a command exists, use it.
+  design-doc.md §5. Once a command exists, use it: `just build`, then
+  `./nimject <command>`.
+- File new tasks with `./nimject add`, as a whole task on stdin
+  (`./nimject add -`) when it has related paths, done_when or a body.
 - Set a task you work on to `status: active`.
 - Close a task by deleting its file **in the commit that finishes the
   work**. That commit is the task's record.

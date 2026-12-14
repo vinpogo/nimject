@@ -16,8 +16,8 @@ setup:
 build:
     nim c --hints:off -o:nimject src/nimject.nim
 
-# Run every test suite, or only those given; fails when any suite fails
-test *suites:
+# Build ./nimject, then run every test suite, or only those given; fails when any suite fails
+test *suites: build
     #!/usr/bin/env bash
     set -uo pipefail
     suites=({{ if suites == "" { "tests/test_*.nim" } else { suites } }})
