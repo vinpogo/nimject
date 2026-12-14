@@ -57,5 +57,5 @@ bump *arguments:
 # Remove build output
 clean:
     rm -f nimject
-    rm -rf dist result
+    rm -rf dist result nimcache
     find tests -maxdepth 1 -type f -name 'test_*' ! -name '*.nim' -delete
