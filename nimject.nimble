@@ -3,7 +3,7 @@
 version       = "0.0.0"
 author        = "vingy"
 description   = "Tasks for coding agents, kept as Markdown files in the repository"
-license       = "MIT"
+license       = "GPL-3.0-or-later"
 srcDir        = "src"
 bin           = @["nimject"]
 

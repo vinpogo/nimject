@@ -83,7 +83,7 @@
           meta = {
             description = "Tasks for coding agents, kept as Markdown files in the repository";
             homepage = "https://github.com/vinpogo/nimject";
-            license = lib.licenses.mit;
+            license = lib.licenses.gpl3Plus;
             mainProgram = "nimject";
           };
         });
