@@ -40,6 +40,9 @@ type
     header: string
     footer: string
     commands: seq[CommandSpec]
+    ## Flags every command takes, which the program reads around the command
+    ## rather than its handler.
+    flags: seq[OptionSpec]
 
   InvocationKind* = enum
     ikRun
@@ -54,6 +57,7 @@ type
       ## `--dry-run`. Flags given are here with an empty value.
       options: Table[string, string]
       arguments: Table[string, string]
+      flags: Table[string, string] ## The program's flags given, the same way.
     of ikPrint:
       text*: string
 
@@ -124,21 +128,25 @@ proc synopses(prefix: string, commands: seq[CommandSpec]): seq[string] =
     result.add(synopsis(name, command))
     result.add(synopses(name, command.commands))
 
-proc overview*(cli: Cli): string =
-  result = cli.header & "\n\nUsage:\n"
-  for line in synopses(cli.name, cli.commands):
-    result.add("  " & line & "\n")
-  result.add("  " & cli.name & " version\n")
-  result.add("  " & cli.name & " help\n")
-  result.add("\n" & cli.footer)
-
 proc section(title: string, rows: seq[(string, string)]): string =
   let width = rows.mapIt(it[0].len).max()
   result = "\n\n" & title & ":"
   for (key, help) in rows:
     result.add("\n  " & key.alignLeft(width) & "  " & help)
 
-proc helpFor(name: string, command: CommandSpec): string =
+proc overview*(cli: Cli): string =
+  result = cli.header & "\n\nUsage:\n"
+  for line in synopses(cli.name, cli.commands):
+    result.add("  " & line & "\n")
+  result.add("  " & cli.name & " version\n")
+  result.add("  " & cli.name & " help\n")
+  if cli.flags.len > 0:
+    let flags =
+      section("Options for every command", cli.flags.mapIt((flagsOf(it), it.help)))
+    result.add(flags[1 ..^ 1] & "\n")
+  result.add("\n" & cli.footer)
+
+proc helpFor(name: string, command: CommandSpec, flags: seq[OptionSpec]): string =
   result = "Usage:\n"
   for line in @[synopsis(name, command)] & synopses(name, command.commands):
     result.add("  " & line & "\n")
@@ -149,11 +157,37 @@ proc helpFor(name: string, command: CommandSpec): string =
   if command.arguments.len > 0:
     result.add(section("Arguments", command.arguments.mapIt((usageOf(it), it.help))))
   result.add(
-    section("Options", (command.options & HelpOption).mapIt((flagsOf(it), it.help)))
+    section(
+      "Options", (command.options & flags & HelpOption).mapIt((flagsOf(it), it.help))
+    )
   )
 
-proc initCli*(name, version, header, footer: string, commands: seq[CommandSpec]): Cli =
-  Cli(name: name, version: version, header: header, footer: footer, commands: commands)
+proc declaredOptions(commands: seq[CommandSpec]): seq[OptionSpec] =
+  for command in commands:
+    result.add(command.options)
+    result.add(declaredOptions(command.commands))
+
+proc initCli*(
+    name, version, header, footer: string,
+    commands: seq[CommandSpec],
+    flags: seq[OptionSpec] = @[],
+): Cli =
+  ## `flags` are taken by every command, before or after its name; the program
+  ## reads them from the invocation with `given`.
+  for flag in flags:
+    doAssert not flag.hasValue, "`--" & flag.long & "` is a flag and takes no value"
+    for option in declaredOptions(commands) & HelpOption:
+      doAssert option.long != flag.long and
+        (flag.short == '\0' or option.short != flag.short),
+        "`--" & flag.long & "` is a flag of every command and declared again"
+  Cli(
+    name: name,
+    version: version,
+    header: header,
+    footer: footer,
+    commands: commands,
+    flags: flags,
+  )
 
 proc named(commands: seq[CommandSpec], name: string): Option[CommandSpec] =
   for command in commands:
@@ -207,11 +241,12 @@ proc missingValue(option: OptionSpec): string =
   "`--" & option.long & "` needs a <" & option.long & ">"
 
 proc optionsGiven(
-    name: string, command: CommandSpec, words: seq[string]
-): Result[(Table[string, string], seq[string]), string] =
-  ## The options among `words`, by identifier, and the words left over for
-  ## the arguments.
+    name: string, command: CommandSpec, flags: seq[OptionSpec], words: seq[string]
+): Result[(Table[string, string], Table[string, string], seq[string]), string] =
+  ## The command's options and the program's flags among `words`, by
+  ## identifier, and the words left over for the arguments.
   var options: Table[string, string]
+  var flagsGiven: Table[string, string]
   var argumentWords: seq[string]
   var maybeAwaiting = none(OptionSpec)
   for word in words:
@@ -222,6 +257,8 @@ proc optionsGiven(
       maybeAwaiting = none(OptionSpec)
     elif not word.startsWith("-") or word == "-":
       argumentWords.add(word)
+    elif flags.matching(word).isSome:
+      flagsGiven[identifier(flags.matching(word).get.long)] = ""
     else:
       let maybeOption = (command.options & HelpOption).matching(word)
       if maybeOption.isNone:
@@ -233,11 +270,16 @@ proc optionsGiven(
         maybeAwaiting = some(option)
   if maybeAwaiting.isSome:
     return err(missingValue(maybeAwaiting.get))
-  ok((options, argumentWords))
+  ok((options, flagsGiven, argumentWords))
 
 proc parse*(cli: Cli, args: seq[string]): Result[Invocation, string] =
   ## Help and the version asked for are a success; a command line that names
   ## no command is a failure that carries the overview.
+  var leadingFlags: Table[string, string]
+  var args = args
+  while args.len > 0 and cli.flags.matching(args[0]).isSome:
+    leadingFlags[identifier(cli.flags.matching(args[0]).get.long)] = ""
+    args = args[1 ..^ 1]
   if args.len == 0:
     return err("no command given\n\n" & cli.overview())
   if args[0] in ["help", "--help", "-h"]:
@@ -250,15 +292,25 @@ proc parse*(cli: Cli, args: seq[string]): Result[Invocation, string] =
     return err("unknown command '" & args[0] & "'\n\n" & cli.overview())
   let name = (@[cli.name] & args[0 ..< args.len - rest.len]).join(" ")
 
-  let (options, argumentWords) = ?optionsGiven(name, command, rest)
+  var (options, flags, argumentWords) = ?optionsGiven(name, command, cli.flags, rest)
   if "help" in options:
-    return ok(Invocation(kind: ikPrint, text: helpFor(name, command)))
+    return ok(Invocation(kind: ikPrint, text: helpFor(name, command, cli.flags)))
   let arguments = ?argumentValues(name, command, argumentWords)
+  for flag in leadingFlags.keys:
+    flags[flag] = ""
   ok(
     Invocation(
-      kind: ikRun, handler: command.handler, options: options, arguments: arguments
+      kind: ikRun,
+      handler: command.handler,
+      options: options,
+      arguments: arguments,
+      flags: flags,
     )
   )
+
+proc given*(invocation: Invocation, flag: string): bool =
+  ## Whether the program's flag `--<flag>` is on the command line.
+  invocation.kind == ikRun and identifier(flag) in invocation.flags
 
 proc to*[T: tuple](invocation: Invocation, _: typedesc[T]): T =
   ## The command line read into `T`, field by field: a required argument as a

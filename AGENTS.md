@@ -64,7 +64,12 @@ the ones above it in this list.
 - A command reads what it needs and returns a nim-results
   `Result[T, string]`. It never prints, writes a file or deletes one itself:
   it queues `Effect`s, and `run` in `src/nimject.nim` performs them once the
-  command is done. `--dry-run` describes the queue instead.
+  command is done.
+- `--dry-run` is a flag of the whole program (`initCli(flags = …)`), not of
+  each command: `run` replaces every effect that changes files with a line
+  saying what it would do (`effects.dryRun`). A new command gets it for
+  free; it must not declare `--dry-run` itself, and it must never write
+  except through effects, or a dry run would not be dry.
 - Queue a change only after the command's last step that can fail.
 - `--json` output is one JSON document queued with `say`; anything else for
   people goes to stderr with `warn`.

@@ -161,9 +161,16 @@ is suspected already, and `start` and `reopen` drop it.
 A file is always written whole: whoever reads a task file meanwhile, such
 as another agent, sees it as it was or as it is now, never in part.
 
-Commands that change files accept `--dry-run`: they print what they would
-write or delete and change nothing. Commands that print data accept
-`--json`, which prints only JSON on stdout; warnings stay on stderr. A task
+Every command accepts `--dry-run`, before or after its name, and then
+changes nothing. What it would write, create or delete is said on stderr
+instead, one line each: `would write <path> (<n> bytes)`, `would create
+directory <path>`, `would delete <path>`, paths from the repository root.
+A last line on stderr says `dry run: nothing was written or deleted`.
+Stdout and the exit code are those of a real run, so whatever reads them
+reads a dry run the same way; only an id `add` prints is drawn again by
+the real run.
+
+Commands that print data accept `--json`, which prints only JSON on stdout; warnings stay on stderr. A task
 in JSON is an object with every key of §5.2, spelled as in the file, and
 `body`: an absent `origin` is `null`, an absent list `[]`.
 

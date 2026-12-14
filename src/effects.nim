@@ -57,6 +57,22 @@ func describe*(effect: Effect): string =
   of ekDelete:
     "delete " & effect.path
 
+const DryRunNotice* = "dry run: nothing was written or deleted"
+
+proc dryRun*(effects: Effects, base: string): Effects =
+  ## What a dry run performs instead: every effect that changes files becomes
+  ## a line on stderr saying what it would do, its path relative to `base`,
+  ## and a last line says nothing changed. Everything said stays, so stdout is
+  ## what a real run prints.
+  for effect in effects:
+    if effect.changesFiles:
+      var shown = effect
+      shown.path = relativePath(effect.path, base)
+      result.add(warn("would " & describe(shown)))
+    else:
+      result.add(effect)
+  result.add(warn(DryRunNotice))
+
 proc perform*(effect: Effect): Result[void, string] =
   case effect.kind
   of ekSay:

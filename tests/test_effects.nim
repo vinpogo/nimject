@@ -40,3 +40,30 @@ suite "effects":
       perform(@[writeTo(dir / "missing" / "a.md", "x"), writeTo(dir / "b.md", "never")])
     check performed.isErr
     check not fileExists(dir / "b.md")
+
+suite "a dry run":
+  test "describes the changes on stderr, from the base, and keeps what is said":
+    let effects = @[
+      warn("careful"),
+      createDirectory("/r/.tasks"),
+      writeTo("/r/.tasks/a.md", "12345"),
+      deleteAt("/r/.tasks/b.md"),
+      say("a"),
+    ]
+    check effects.dryRun("/r") ==
+      @[
+        warn("careful"),
+        warn("would create directory .tasks"),
+        warn("would write .tasks/a.md (5 bytes)"),
+        warn("would delete .tasks/b.md"),
+        say("a"),
+        warn(DryRunNotice),
+      ]
+
+  test "changes nothing when performed":
+    let dir = freshDir("effects-dry-run")
+    check perform(@[writeTo(dir / "a.md", "x"), deleteAt(dir / "b.md")].dryRun(dir)).isOk
+    check not fileExists(dir / "a.md")
+
+  test "of a command that only reads still says so":
+    check @[say("listed")].dryRun("/r") == @[say("listed"), warn(DryRunNotice)]
