@@ -2,6 +2,7 @@ import ./sysio
 import ./effects
 import ./cli
 import results
+import ./commands/init
 
 const
   NimblePkgVersion {.strdefine.} = "unknown"
@@ -10,7 +11,15 @@ const
     version = NimblePkgVersion,
     header = "nimject - tasks for coding agents, kept as Markdown in the repository",
     footer = "See design-doc.md for the contract.",
-    commands = newSeq[CommandSpec](),
+    commands = @[
+      initCommand(
+        name = "init",
+        summary = "Create the task directory at the root of the repository.",
+        handler = proc(call: tuple[], effects: var Effects): Result[int, string] =
+          ?cmdInit(?currentDirectory(), effects)
+          ok(0),
+      )
+    ],
   )
 
 proc dispatch(args: seq[string], effects: var Effects): Result[int, string] =

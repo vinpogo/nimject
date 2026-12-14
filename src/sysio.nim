@@ -74,6 +74,13 @@ proc runCommand*(
   discard catch(process.close())
   collected
 
+proc currentDirectory*(): Result[string, string] =
+  catch(getCurrentDir()).mapErr(e => e.msg)
+
+proc realPath*(path: string): Result[string, string] =
+  ## Absolute, with every symlink resolved. The path must exist.
+  catch(expandFilename(path)).mapErr(e => e.msg)
+
 proc cliArgs*(): seq[string] =
   commandLineParams()
 

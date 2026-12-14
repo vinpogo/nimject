@@ -76,6 +76,11 @@
             pkgs.writableTmpDirAsHomeHook
           ];
 
+          # The end-to-end suites run the binary at the source root (tests/support.nim).
+          preCheck = ''
+            ln -s $out/bin/nimject nimject
+          '';
+
           postInstall = ''
             wrapProgram $out/bin/nimject --suffix PATH : ${lib.makeBinPath [ pkgs.gitMinimal ]}
           '';

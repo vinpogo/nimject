@@ -41,9 +41,12 @@ and collects evidence; the calling agent judges.
 
 ## 4. Repository layout
 
+- nimject works inside a git repository only; elsewhere every command
+  fails.
 - The task directory is the nearest `.tasks/` found walking up from the
   working directory, stopping at the root of the git repository. `init`
-  creates it at that root.
+  creates it at that root, with an empty `.gitkeep` so that git keeps it
+  while it holds no tasks. Running `init` again changes nothing.
 - The task directory is flat. Files not named like a task (§5.1), and
   dotfiles, are ignored by every command except `lint`, which reports
   them.
