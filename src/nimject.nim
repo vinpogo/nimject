@@ -3,6 +3,7 @@ import ./effects
 import ./cli
 import results
 import ./taskdir
+import ./commands/init
 import ./commands/add
 
 const
@@ -13,6 +14,13 @@ const
     header = "nimject - tasks for coding agents, kept as Markdown in the repository",
     footer = "See design-doc.md for the contract.",
     commands = @[
+      initCommand(
+        name = "init",
+        summary = "Create the task directory at the root of the repository.",
+        handler = proc(call: tuple[], effects: var Effects): Result[int, string] =
+          ?cmdInit(?currentDirectory(), effects)
+          ok(0),
+      ),
       initCommand(
         name = "add",
         summary = "Create an open task and print its id.",
@@ -25,9 +33,9 @@ const
         handler = proc(
             call: tuple[title: string], effects: var Effects
         ): Result[int, string] =
-          ?cmdAdd(?findTaskDirectory(), call.title, effects)
+          ?cmdAdd(?findTaskDir(?currentDirectory()), call.title, effects)
           ok(0),
-      )
+      ),
     ],
   )
 

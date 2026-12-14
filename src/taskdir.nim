@@ -1,29 +1,29 @@
 ## Where the task directory is (design-doc §4).
 
-import std/[options, os]
+import std/options
 import results
 import ./sysio
 import ./gitutils
 
-const TaskDirName* = ".tasks"
+const
+  TaskDirName* = ".tasks"
+  KeepFileName* = ".gitkeep" ## Keeps an empty task directory in git.
 
-proc taskDirectoryFrom*(start, repoRoot: string): Option[string] =
+proc nearestTaskDir*(start, repoRoot: string): Option[string] =
   ## The nearest task directory from `start` up to `repoRoot`, both included.
-  ## Only `repoRoot` is looked at when `start` is not inside it.
-  var dir = if start == repoRoot or start.isRelativeTo(repoRoot): start else: repoRoot
+  ## Both are real paths.
+  var dir = start
   while true:
     if directoryAt(dir / TaskDirName):
       return some(dir / TaskDirName)
-    if dir == repoRoot or dir.parentDir == dir:
+    if dir == repoRoot or parentDir(dir) == dir:
       return none(string)
-    dir = dir.parentDir
+    dir = parentDir(dir)
 
-proc findTaskDirectory*(): Result[string, string] =
-  let repoRoot = ?findRepoRoot()
-  let maybeTaskDir = taskDirectoryFrom(?currentDirectory(), repoRoot)
+proc findTaskDir*(start: string): Result[string, string] =
+  ## The task directory the commands run from `start` work on.
+  let here = ?realPath(start)
+  let maybeTaskDir = nearestTaskDir(here, ?findRepoRoot(here))
   if maybeTaskDir.isNone:
-    return err(
-      "no " & TaskDirName & "/ directory between here and the repository root " &
-        repoRoot & "; run `nimject init`"
-    )
+    return err("no task directory here or above; run `nimject init` to create one")
   ok(maybeTaskDir.get)

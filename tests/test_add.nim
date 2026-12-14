@@ -1,7 +1,6 @@
 import std/[algorithm, options, os, sequtils, strutils, unittest]
 import results
 import task
-import taskdir
 import commands/add
 import support
 
@@ -28,7 +27,7 @@ suite "ids":
     )
 
   test "a file only misnamed still takes its id":
-    let repo = freshRepo("taken-ids")
+    let repo = freshTaskRepo("taken-ids")
     writeFile(repo / ".tasks" / "k7m2q-ok.md", "")
     writeFile(repo / ".tasks" / "aaaaa.md", "")
     writeFile(repo / ".tasks" / "README.md", "")
@@ -65,23 +64,9 @@ suite "drafts":
     check task.related == @["a"]
     check parseTask(renderTask(task)).get == task
 
-suite "finding the task directory":
-  test "the nearest one up to the repository root":
-    let repo = freshRepo("nearest")
-    createDir(repo / "a" / "b")
-    check taskDirectoryFrom(repo / "a" / "b", repo) == some(repo / ".tasks")
-    createDir(repo / "a" / ".tasks")
-    check taskDirectoryFrom(repo / "a" / "b", repo) == some(repo / "a" / ".tasks")
-
-  test "never above the repository root":
-    let repo = freshRepo("not-above", withTaskDir = false)
-    createDir(repo / "inner")
-    discard run("git init -q", repo / "inner")
-    check taskDirectoryFrom(repo / "inner", repo / "inner").isNone
-
 suite "nimject add":
   test "a title becomes an open task, and its id is printed":
-    let repo = freshRepo("add-title")
+    let repo = freshTaskRepo("add-title")
     let added = nimject("add 'Retry on 429: sync client'", repo)
     check added.code == 0
     let id = added.output.lastLine
@@ -96,7 +81,7 @@ suite "nimject add":
     check task.body == ""
 
   test "a whole task from stdin":
-    let repo = freshRepo("add-stdin")
+    let repo = freshTaskRepo("add-stdin")
     let input =
       "---\ntitle: From stdin\nsource: conversation\nrelated: [src/a.nim]\n---\n## Why\nBecause.\n"
     let added = nimject("add -", repo, input)
@@ -108,13 +93,13 @@ suite "nimject add":
     check task.body == "## Why\nBecause.\n"
 
   test "from a subdirectory, into the task directory at the root":
-    let repo = freshRepo("add-subdir")
+    let repo = freshTaskRepo("add-subdir")
     createDir(repo / "src" / "deep")
     check nimject("add 'From below'", repo / "src" / "deep").code == 0
     check taskFiles(repo).len == 1
 
   test "every task gets its own id":
-    let repo = freshRepo("add-many")
+    let repo = freshTaskRepo("add-many")
     for i in 1 .. 20:
       check nimject("add 'Task " & $i & "'", repo).code == 0
     let ids = taskFiles(repo).mapIt(it.extractFilename[0 ..< IdLength])
@@ -122,7 +107,7 @@ suite "nimject add":
     check ids.deduplicate.len == 20
 
   test "refusals write nothing":
-    let repo = freshRepo("add-refused")
+    let repo = freshTaskRepo("add-refused")
     check nimject("add '  '", repo).output.lastLine ==
       "nimject: title: must not be empty"
     check nimject("add -", repo, "no frontmatter\n").output.lastLine ==
@@ -131,7 +116,8 @@ suite "nimject add":
     check taskFiles(repo).len == 0
 
   test "without a task directory":
-    let repo = freshRepo("add-no-dir", withTaskDir = false)
+    let repo = freshRepo("add-no-dir")
     let added = nimject("add 'Lost'", repo)
     check added.code == 1
-    check added.output.lastLine.endsWith("; run `nimject init`")
+    check added.output.lastLine ==
+      "nimject: no task directory here or above; run `nimject init` to create one"

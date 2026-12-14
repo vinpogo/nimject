@@ -16,5 +16,9 @@ proc runGit*(args: seq[string]): Result[string, string] =
     return err(failed(args, ran.errorOutput))
   ok(ran.output)
 
-proc findRepoRoot*(): Result[string, string] =
-  ok((?runGit(@["rev-parse", "--show-toplevel"])).strip())
+proc findRepoRoot*(start: string): Result[string, string] =
+  ## The root of the git repository `start` is in.
+  let ran = ?runCommand("git", @["-C", start, "rev-parse", "--show-toplevel"])
+  if ran.exitCode != 0:
+    return err("not inside a git repository: " & start)
+  realPath(ran.output.strip())
