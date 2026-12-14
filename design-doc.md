@@ -239,11 +239,55 @@ problems.
 the session's **latest** todo list that is not completed as a new open
 task with `source: harvest`.
 
-- `origin` identifies the session and the todo, so a todo is never filed
-  twice: not while its task is open, and not after its task was closed
-  (found in the task directory's git history).
+### 8.1 The transcript
+
+A transcript is a JSONL file, one record per line. Claude Code tracks an
+agent's todos with its task tools (the default since Claude Code 2.1.268);
+`harvest` reads those calls and nothing else:
+
+- An assistant record's `message.content` holds `tool_use` blocks, each
+  with an `id`, a `name` and an `input`. `TaskCreate` adds a todo: input
+  `subject`, optional `description` and `activeForm`. `TaskUpdate` changes
+  one: input `taskId`, and any of `status`, `subject` and `description`.
+  A status is `pending`, `in_progress` or `completed`; `deleted` removes
+  the todo.
+- A user record's `message.content` holds the `tool_result` block that
+  answers a call, matched by `tool_use_id`. The result of a `TaskCreate`
+  carries the new todo's id, in the record's `toolUseResult.task.id` and in
+  its text, `Task #<id> created successfully: …`. Ids count within one
+  session.
+- A result with `is_error: true` means the call did not take effect: a
+  failed `TaskCreate` adds no todo, a failed `TaskUpdate` changes nothing.
+  A call without a result is treated the same way.
+- A transcript can record the same call, and its result, more than once,
+  the copies with fewer keys. A call counts once, by its `tool_use` id.
+- Records of any other kind, and lines that are not JSON (the last line
+  may be cut short while the transcript is being written), are skipped.
+
+The latest list is what replaying every call that counts, in transcript
+order, leaves. Its todos with status `pending` or `in_progress` are
+unfinished; each becomes a task with `title` from `subject` and the body
+from `description`.
+
+### 8.2 Origin
+
+- `origin` is `claude-code:` followed by the `tool_use` id of the
+  `TaskCreate` call, e.g. `claude-code:toolu_01AbCd…`. That id is unique,
+  and a resumed or forked session that repeats earlier records repeats it
+  too, so the same todo keeps its origin in every transcript it shows up in.
+- A todo is never filed twice: not while a task with its origin is open,
+  and not after that task was closed (found in the task directory's git
+  history).
 - Running it twice over the same transcript files nothing new.
-- Only Claude Code transcripts are read for now.
+
+### 8.3 Not read
+
+- Todos of older Claude Code versions, or of sessions run with
+  `CLAUDE_CODE_ENABLE_TASKS=0`, which use the `TodoWrite` tool instead.
+- A subagent's own transcript, unless it is the one given: each transcript
+  is read on its own.
+- The task files Claude Code keeps outside the transcript: their layout is
+  not documented, and a hook is handed the transcript, not them.
 
 ## 9. Reconcile
 
@@ -301,12 +345,17 @@ nimject ships a Claude Code plugin next to the binary:
 - a skill that teaches an agent when to file a task, how to write one, how
   to reconcile, and to close a task in the same commit that finishes the
   work;
-- a hook at the end of a session or before compaction that runs `harvest`;
+- a hook at the end of a session (`SessionEnd`) and before compaction
+  (`PreCompact`) that runs `harvest` on the session's transcript. Not after
+  every turn (`Stop`): Claude Code writes the transcript asynchronously, so
+  at `Stop` it may not yet hold the turn's last calls, and a todo completed
+  in that turn would be filed as unfinished;
 - a hook at the start of a session that says how many tasks are open.
 
 ## 11. Open questions
 
-- The exact shape of todos in Claude Code transcripts: to be checked
-  against real transcripts before `harvest` is built.
 - Whether `harvest` files directly or only proposes, leaving the agent to
-  file what is worth keeping.
+  file what is worth keeping. An agent's todo list is mostly the steps of
+  the work at hand; a step left open when a session ends may be dropped
+  work worth keeping, or detail nobody needs.
+- Whether `harvest` should also read `TodoWrite` todos (§8.3).
