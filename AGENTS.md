@@ -8,8 +8,8 @@
   something other than the subject. No `Co-Authored-By` or any other footer.
 - Breaking changes are marked with `!` in the subject, since the
   `BREAKING CHANGE:` footer is not allowed.
-- `scripts/hooks/commit-msg` enforces all of this. `.agents/prepare` points
-  `core.hooksPath` at `scripts/hooks`; run it once in a fresh clone.
+- nimver's commit-msg hook checks the subject; the rest is on you. Run
+  `nimver install-hooks` once in a fresh clone; worktrees share the hook.
 
 ## nimject tracks itself
 
