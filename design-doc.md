@@ -59,7 +59,8 @@ and collects evidence; the calling agent judges.
   at random when the task is created. Random ids let tasks created on
   different branches merge without colliding.
 - `<slug>` is lowercase ASCII words joined by `-`, taken from the title
-  when the task is created, at most 40 characters. It only makes listings
+  when the task is created, at most 40 characters; `task` when the title has
+  no ASCII letters or digits. It only makes listings
   readable: it is never rewritten when the title changes, and nimject never
   looks a task up by it.
 - Wherever a command takes an id, a unique prefix of at least 2 characters
@@ -102,8 +103,13 @@ done_when:
 | `done_when` | no | the checks that make the task done, one per item |
 | `evidence` | when `suspected` | why it may be done: a list of `{commit, reason}` |
 
-Unknown keys are an error for `lint` and are refused by commands that
-rewrite the file.
+Every value is text, also where YAML would read a number or a boolean
+(`id: 00123`, `title: yes`). Single values and list items are one line, with
+surrounding whitespace dropped. An optional key with an empty value (`~`,
+`[]`, nothing) is the same as leaving it out.
+
+Unknown and duplicate keys are an error for `lint` and are refused by
+commands that rewrite the file.
 
 ### 5.3 Body
 
@@ -116,8 +122,9 @@ them.
 
 Every command that writes a task file writes it in canonical form: the keys
 in the order of the table above, optional keys left out when empty, lists
-in block style, scalars quoted only when YAML requires it, LF line endings
-and one trailing newline. Reading any valid YAML is lenient, so a task
+in block style, values plain unless a YAML reader could take them for
+something other than text (then double-quoted), LF line endings and one
+newline before the body. Reading any valid YAML is lenient, so a task
 edited by hand still parses. Writing a parsed task without changes gives
 back its canonical form.
 
