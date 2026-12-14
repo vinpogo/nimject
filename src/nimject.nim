@@ -2,7 +2,7 @@ import results
 import ./cli
 import ./effects
 import ./sysio
-import ./commands/[add, init]
+import ./commands/[add, init, lint]
 
 const
   NimblePkgVersion {.strdefine.} = "unknown"
@@ -11,7 +11,7 @@ const
     version = NimblePkgVersion,
     header = "nimject - tasks for coding agents, kept as Markdown in the repository",
     footer = "See design-doc.md for the contract.",
-    commands = @[InitCommand, AddCommand],
+    commands = @[InitCommand, AddCommand, LintCommand],
   )
 
 proc dispatch(args: seq[string], effects: var Effects): Result[int, string] =

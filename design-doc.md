@@ -47,9 +47,10 @@ and collects evidence; the calling agent judges.
   working directory, stopping at the root of the git repository. `init`
   creates it at that root, with an empty `.gitkeep` so that git keeps it
   while it holds no tasks. Running `init` again changes nothing.
-- The task directory is flat. Files not named like a task (§5.1), and
-  dotfiles, are ignored by every command except `lint`, which reports
-  them.
+- The task directory is flat and holds task files only. Dotfiles, such as
+  `.gitkeep`, are ignored by every command. Anything else not named like a
+  task (§5.1), directories and links included, is ignored by every command
+  except `lint`, which reports it.
 - The task directory is meant to be committed.
 
 ## 5. Task files
@@ -173,7 +174,7 @@ in JSON is an object with every key of §5.2, spelled as in the file, and
 | `suspect <id> --commit <rev> --reason <text>` | → `suspected`, adding evidence |
 | `reopen <id>` | → `open`, dropping evidence |
 | `done <id>` / `drop <id>` | delete the task file |
-| `lint` | check every file in the task directory against §5 |
+| `lint [--fix]` | check every file in the task directory against §4 and §5; see below |
 | `harvest --transcript <path>` | file the transcript's unfinished todos (§8) |
 | `reconcile` | gather evidence for every open task (§9) |
 
@@ -183,6 +184,16 @@ in JSON is an object with every key of §5.2, spelled as in the file, and
 `source` is `manual` unless given. nimject fills in `id`, `status`,
 `created` and `updated`, and prints the new id. A refused task writes
 nothing.
+
+`lint` reports every problem it finds, one line each as `<path>: <problem>`,
+the path relative to the repository root, sorted by path: a file that does
+not read as a task (§5.2), anything not named like a task (§4), an id that
+more than one file is named for, and a task that reads but is not in
+canonical form (§5.4). Without problems it says so in one line. `--json`
+prints one array of `{"path", "problem"}` objects, `[]` without problems.
+`--fix` rewrites every task that reads but is not in canonical form, says
+which it rewrote, and reports what remains; it is the only part of `lint`
+that changes files. While any problem remains, `lint` exits with `2`.
 
 Exit codes: `0` success, `1` usage error or failure, `2` `lint` found
 problems.

@@ -60,6 +60,16 @@ proc regularFilesIn(directory: string): seq[string] =
 proc filesIn*(directory: string): Result[seq[string], string] =
   catch(regularFilesIn(directory)).mapErr(e => e.msg)
 
+proc listing(directory: string): seq[tuple[path: string, regularFile: bool]] =
+  for entryKind, entryPath in walkDir(directory):
+    result.add((entryPath, entryKind == pcFile))
+
+proc directoryListing*(
+    directory: string
+): Result[seq[tuple[path: string, regularFile: bool]], string] =
+  ## Everything directly in `directory`: files, directories and links alike.
+  catch(listing(directory)).mapErr(e => e.msg)
+
 proc collect(process: Process, mergeErrors: bool): CommandResult =
   process.inputStream.close()
   result.output = process.outputStream.readAll()

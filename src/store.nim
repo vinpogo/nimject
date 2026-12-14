@@ -47,17 +47,25 @@ proc visibleFiles(taskDir: string): Result[seq[string], string] =
   ## The regular files of the task directory, dotfiles left out, by name.
   ok((?filesIn(taskDir)).filterIt(not extractFilename(it).startsWith(".")).sorted)
 
+proc taskIn*(name, raw: string): Result[Task, string] =
+  ## The task a file named `name` holding `raw` is, whose name must carry its
+  ## id. Errors do not name the file.
+  let maybeId = idOfFileName(name)
+  if maybeId.isNone:
+    return err("not named like a task, <id>-<slug>.md")
+  let task = ?parseTask(raw)
+  if task.id != maybeId.get:
+    return err("id: '" & task.id & "' does not match the file name")
+  ok(task)
+
 proc readTaskFile*(path: string): Result[Task, string] =
   ## The task in the file at `path`, whose name must carry its id. Errors name
   ## the file.
-  let maybeId = idOfFileName(extractFilename(path))
-  if maybeId.isNone:
+  let name = extractFilename(path)
+  if idOfFileName(name).isNone:
     return err(path & ": not named like a task, <id>-<slug>.md")
   let raw = ?readFileContents(path).mapErr(e => path & ": " & e)
-  let task = ?parseTask(raw).mapErr(e => path & ": " & e)
-  if task.id != maybeId.get:
-    return err(path & ": id: '" & task.id & "' does not match the file name")
-  ok(task)
+  taskIn(name, raw).mapErr(e => path & ": " & e)
 
 proc takenIds*(taskDir: string): Result[seq[string], string] =
   ## Every id a file of the task directory starts with (§5.1).
