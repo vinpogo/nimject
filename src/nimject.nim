@@ -2,7 +2,7 @@ import results
 import ./cli
 import ./effects
 import ./sysio
-import ./commands/[add, init, lifecycle, lint]
+import ./commands/[add, init, lifecycle, lint, list, show]
 
 const
   NimblePkgVersion {.strdefine.} = "unknown"
@@ -12,8 +12,8 @@ const
     header = "nimject - tasks for coding agents, kept as Markdown in the repository",
     footer = "See design-doc.md for the contract.",
     commands = @[
-      InitCommand, AddCommand, StartCommand, SuspectCommand, ReopenCommand, DoneCommand,
-      DropCommand, LintCommand,
+      InitCommand, AddCommand, ListCommand, ShowCommand, StartCommand, SuspectCommand,
+      ReopenCommand, DoneCommand, DropCommand, LintCommand,
     ],
   )
 

@@ -1,6 +1,6 @@
 ## A task (design-doc §5.2) and what it is made from. Pure: no I/O.
 
-import std/[options, times]
+import std/[options, sequtils, strutils, times]
 import results
 
 type
@@ -47,6 +47,12 @@ proc isTimestamp*(s: string): bool =
 
 proc timestampOf*(t: Time): string =
   t.utc.format(TimestampFormat)
+
+func parseStatus*(text: string): Result[Status, string] =
+  for status in Status:
+    if $status == text:
+      return ok(status)
+  err("'" & text & "' is not a status; one of " & toSeq(Status).mapIt($it).join(", "))
 
 func newTask*(draft: Draft, id, now: string): Task =
   ## The open task `draft` becomes, created `now`.

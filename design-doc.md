@@ -171,8 +171,8 @@ in JSON is an object with every key of §5.2, spelled as in the file, and
 |---|---|
 | `init` | create the task directory at the repository root |
 | `add <title>` | create an open task; see below |
-| `list [--status <s>]` | the open tasks, newest first |
-| `show <id>` | one task; for a closed task, its last content and the commit that closed it |
+| `list [--status <s>]` | the open tasks, newest first; see below |
+| `show <id>` | one task; for a closed task, its last content and the commit that closed it; see below |
 | `start <id>` | move to `active` (§6) |
 | `suspect <id> --commit <rev> --reason <text>` | move to `suspected`, adding evidence (§6) |
 | `reopen <id>` | move to `open` (§6) |
@@ -187,6 +187,18 @@ in JSON is an object with every key of §5.2, spelled as in the file, and
 `source` is `manual` unless given. nimject fills in `id`, `status`,
 `created` and `updated`, and prints the new id. A refused task writes
 nothing.
+
+`list` prints one line per task: its id, its status and its title, newest
+`created` first, tasks created at the same time by id. `--status` keeps the
+tasks with that status, or with any of several separated by commas
+(`--status active,suspected`). A file named like a task that does not read
+as one is reported on stderr and left out; the others are still listed.
+With nothing to list it says so.
+
+`show` prints the task's file byte for byte, as it is on disk.
+
+With `--json`, `list` prints an array of tasks and `show` one task, each
+with `path` added: its file, relative to the root of the repository.
 
 `start`, `suspect` and `reopen` write the task back to the file it was
 read from, in canonical form, and print `<id>: <from> → <to>`. `suspect`

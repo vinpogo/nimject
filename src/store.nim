@@ -1,12 +1,12 @@
 ## The task directory (design-doc §4) and the task files in it: where it is,
 ## what it holds, and the effects that change it. Reads; never writes itself.
 
-import std/[algorithm, options, sequtils, strutils, sugar]
+import std/[algorithm, json, options, sequtils, strutils, sugar]
 import results
 import ./sysio
 import ./gitutils
 import ./effects
-import ./core/[ids, task, taskformat]
+import ./core/[ids, task, taskformat, taskjson]
 
 const
   TaskDirName* = ".tasks"
@@ -125,3 +125,9 @@ func save*(file: TaskFile): Effect =
 
 func remove*(file: TaskFile): Effect =
   deleteAt(file.path)
+
+proc toJson*(file: TaskFile, repoRoot: string): JsonNode =
+  ## The task in JSON (§7) with `path`, its file relative to the repository
+  ## root.
+  result = file.task.toJson
+  result["path"] = %relativePath(file.path, repoRoot)
