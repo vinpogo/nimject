@@ -1,0 +1,102 @@
+{
+  "nodes": {
+    "nim-results": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1733582743,
+        "narHash": "sha256-KbNqt0FMuzDF4X+XM6JEaZJBypLDnvVPpnBpE7Sq6sA=",
+        "owner": "arnetheduck",
+        "repo": "nim-results",
+        "rev": "df8113dda4c2d74d460a8fa98252b0b771bf1f27",
+        "type": "github"
+      },
+      "original": {
+        "owner": "arnetheduck",
+        "repo": "nim-results",
+        "rev": "df8113dda4c2d74d460a8fa98252b0b771bf1f27",
+        "type": "github"
+      }
+    },
+    "nim-results_2": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1733582743,
+        "narHash": "sha256-KbNqt0FMuzDF4X+XM6JEaZJBypLDnvVPpnBpE7Sq6sA=",
+        "owner": "arnetheduck",
+        "repo": "nim-results",
+        "rev": "df8113dda4c2d74d460a8fa98252b0b771bf1f27",
+        "type": "github"
+      },
+      "original": {
+        "owner": "arnetheduck",
+        "repo": "nim-results",
+        "rev": "df8113dda4c2d74d460a8fa98252b0b771bf1f27",
+        "type": "github"
+      }
+    },
+    "nim-yaml": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794611118,
+        "narHash": "sha256-ySfERKgBZXLnF1NMlPai+5S4l9Dz2gfy0Hw+MIE87FQ=",
+        "owner": "flyx",
+        "repo": "NimYAML",
+        "rev": "204e95cd521eaaed8535d36742023d65938244a0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "flyx",
+        "repo": "NimYAML",
+        "rev": "204e95cd521eaaed8535d36742023d65938244a0",
+        "type": "github"
+      }
+    },
+    "nimver": {
+      "inputs": {
+        "nim-results": "nim-results_2",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796656043,
+        "narHash": "sha256-3x1rxN4In+R/GwZb8QpiBp4dxE5GQ1WerJE61VM2RZI=",
+        "owner": "vinpogo",
+        "repo": "nimver",
+        "rev": "270f694d8be4156a1e71bf14c3fb4d8bfeb16570",
+        "type": "github"
+      },
+      "original": {
+        "owner": "vinpogo",
+        "repo": "nimver",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796840808,
+        "narHash": "sha256-CiN1yJeCXmymj87irCF6TEvUCqZU7dRwN0C91bQ5t/Y=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nim-results": "nim-results",
+        "nim-yaml": "nim-yaml",
+        "nimver": "nimver",
+        "nixpkgs": "nixpkgs"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

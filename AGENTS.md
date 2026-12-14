@@ -43,11 +43,18 @@
 
 ## Everyday conventions
 
-- After cloning, run `nimble setup`: with `nimble.lock` present, a plain
+- Work in the dev shell: `direnv allow` once (`.envrc` uses the flake), or
+  `nix develop`. It brings nim, nimble, nph, nimver and just.
+- `just` lists the repository's scripts. `just ci` is what a commit should
+  pass.
+- After cloning, run `just setup`: with `nimble.lock` present, a plain
   `nim c` finds dependencies only through the `nimble.paths` it writes.
+- A dependency pinned in `nimble.lock` is pinned again as a flake input;
+  `just nix-check` fails when the two disagree.
 - A variable or parameter that holds an `Option` is named `maybe<Thing>`.
 - Prefer readable code over comments.
-- Format Nim with nph before committing: `nph src tests`.
+- Format before committing: `just fmt` (nph for Nim, nixfmt for the flake).
 - Suites are `tests/test_*.nim`; shared fixtures live in
   `tests/support.nim`; throwaway repos go under the system temp directory.
-  Run one with `nim c -r --hints:off --path:src tests/test_<name>.nim`.
+  `just test` runs them all, `just test tests/test_<name>.nim` one. Do not
+  rely on `nimble test`: it exits 0 even when a suite fails.

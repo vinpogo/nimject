@@ -1,0 +1,147 @@
+{
+  description = "Tasks for coding agents, kept as Markdown files in the repository";
+
+  inputs = {
+    # Older branches lack nim >= 2.2.12.
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    nimver = {
+      url = "github:vinpogo/nimver";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    # Must name the commits nimble.lock pins; the *-matches-nimble-lock checks enforce it.
+    nim-results = {
+      url = "github:arnetheduck/nim-results/df8113dda4c2d74d460a8fa98252b0b771bf1f27";
+      flake = false;
+    };
+    nim-yaml = {
+      url = "github:flyx/NimYAML/204e95cd521eaaed8535d36742023d65938244a0";
+      flake = false;
+    };
+  };
+
+  outputs =
+    {
+      self,
+      nixpkgs,
+      nimver,
+      nim-results,
+      nim-yaml,
+    }:
+    let
+      inherit (nixpkgs) lib;
+
+      # x86_64-darwin is gone from nixos-unstable.
+      forAllSystems = lib.genAttrs [
+        "x86_64-linux"
+        "aarch64-linux"
+        "aarch64-darwin"
+      ];
+
+      maybeVersion = builtins.match ".*\n[[:space:]]*version[[:space:]]*=[[:space:]]*\"([^\"]+)\".*" (
+        builtins.readFile ./nimject.nimble
+      );
+      version =
+        if maybeVersion == null then
+          throw "flake.nix: no `version = \"...\"` line found in nimject.nimble"
+        else
+          builtins.head maybeVersion;
+
+      src = lib.fileset.toSource {
+        root = ./.;
+        fileset = lib.fileset.unions [
+          ./nimject.nimble
+          ./config.nims
+          (lib.fileset.fileFilter (file: file.hasExt "nim") ./src)
+          (lib.fileset.fileFilter (file: file.hasExt "nim") ./tests)
+        ];
+      };
+
+      nimject =
+        pkgs:
+        pkgs.buildNimPackage (finalAttrs: {
+          pname = "nimject";
+          inherit version src;
+
+          nimDefines = [ "NimblePkgVersion=${finalAttrs.version}" ];
+          nimFlags = [
+            "--path:src"
+            "--path:${nim-results}"
+            "--path:${nim-yaml}"
+            "--opt:speed"
+          ];
+
+          nativeBuildInputs = [ pkgs.makeWrapper ];
+          nativeCheckInputs = [
+            pkgs.gitMinimal
+            pkgs.writableTmpDirAsHomeHook
+          ];
+
+          postInstall = ''
+            wrapProgram $out/bin/nimject --suffix PATH : ${lib.makeBinPath [ pkgs.gitMinimal ]}
+          '';
+
+          meta = {
+            description = "Tasks for coding agents, kept as Markdown files in the repository";
+            homepage = "https://github.com/vinpogo/nimject";
+            license = lib.licenses.mit;
+            mainProgram = "nimject";
+          };
+        });
+
+      locked = (lib.importJSON ./nimble.lock).packages;
+
+      matchesLock =
+        pkgs: name: input:
+        if input.rev == locked.${name}.vcsRevision then
+          pkgs.runCommand "${name}-matches-nimble-lock" { } "touch $out"
+        else
+          throw "flake.nix pins ${name} at ${input.rev}, but nimble.lock pins ${locked.${name}.vcsRevision}: update the input and run `nix flake lock`";
+    in
+    {
+      packages = forAllSystems (
+        system:
+        let
+          package = nimject nixpkgs.legacyPackages.${system};
+        in
+        {
+          nimject = package;
+          default = package;
+        }
+      );
+
+      overlays.default = final: _: { nimject = nimject final; };
+
+      devShells = forAllSystems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        {
+          default = pkgs.mkShell {
+            packages = [
+              pkgs.nim
+              pkgs.nimble
+              pkgs.nph
+              pkgs.git
+              pkgs.just
+              nimver.packages.${system}.default
+            ];
+          };
+        }
+      );
+
+      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt);
+
+      checks = forAllSystems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        {
+          nimject = self.packages.${system}.nimject;
+          results-matches-nimble-lock = matchesLock pkgs "results" nim-results;
+          yaml-matches-nimble-lock = matchesLock pkgs "yaml" nim-yaml;
+        }
+      );
+    };
+}
