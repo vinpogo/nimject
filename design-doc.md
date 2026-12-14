@@ -108,6 +108,11 @@ done_when:
 | `done_when` | no | the checks that make the task done, one per item |
 | `evidence` | when `suspected` | why it may be done: a list of `{commit, reason}` |
 
+`related` entries are paths from the repository root, or globs: `*`, `?`
+and `[…]` match within one directory, `**` across directories. A directory
+stands for everything in it. An absolute path or a `..` segment is not
+allowed; `reconcile` reports such a task instead of reading its history.
+
 Every value is text, also where YAML would read a number or a boolean
 (`id: 00123`, `title: yes`). Single values and list items are one line, with
 surrounding whitespace dropped. An optional key with an empty value (`~`,
@@ -186,7 +191,7 @@ in JSON is an object with every key of §5.2, spelled as in the file, and
 | `done <id>` / `drop <id>` | close the task: delete its file (§6) |
 | `lint [--fix]` | check every file in the task directory against §4 and §5; see below |
 | `harvest --transcript <path>` | file the transcript's unfinished todos (§8) |
-| `reconcile` | gather evidence for every open task (§9) |
+| `reconcile [--json]` | gather evidence for every open task (§9) |
 
 `add` takes the title as an argument, or a whole task from stdin with
 `add -`: Markdown with frontmatter holding any of `title`, `related`,
@@ -242,15 +247,49 @@ task with `source: harvest`.
 
 ## 9. Reconcile
 
-`reconcile` changes nothing. For every open task it reports:
+`reconcile` changes nothing. For every open task with `related` entries it
+reports the task and the commits since it was created that touch them:
 
-- the task's frontmatter;
-- the commits since `created` that touch any of its `related` paths, each
-  with hash, date, subject, the related files it changed and a size
-  summary. Commits that only touch the task directory are left out.
+- Commits are those HEAD contains, merges left out, committed at the
+  task's `created` time or later (committer time, to the second), newest
+  first.
+- Each commit comes with its hash, its committer time as a UTC timestamp,
+  its subject, and the files it changed that the task's `related` entries
+  match, each with lines added and deleted (no counts for a binary file).
+- Files in the task directory never count: a commit that only touches
+  tasks is left out, and task files are left out of every commit's files.
+- A task whose `related` entries are not all paths from the repository root
+  (§5.2) is reported with the reason, and without commits.
 
-Tasks without `related` are reported apart, by title only: an agent can
-still judge them against recent history, with less to go on.
+Tasks without `related` are reported apart, by id, status and title: an
+agent can still judge them against recent history, with less to go on.
+Files in the task directory that do not read as tasks are warned about on
+stderr.
+
+With `--json` the report is one object:
+
+```json
+{
+  "tasks": [
+    {
+      "task": { "…": "the task (§7), and its file's path from the root" },
+      "commits": [
+        {
+          "commit": "<full hash>", "short": "<short hash>",
+          "date": "2026-12-14T15:00:00Z", "subject": "fix: retry on 429",
+          "added": 12, "deleted": 3,
+          "files": [{ "path": "src/sync/client.ts", "added": 12, "deleted": 3 }]
+        }
+      ],
+      "error": null
+    }
+  ],
+  "without_related": [{ "…": "the task (§7), and its file's path" }]
+}
+```
+
+`error` holds the reason when the task's history could not be read. A
+binary file's `added` and `deleted` are `null`.
 
 The agent then reads what it needs (`git show`), and moves the tasks it
 judges solved to `suspected` with `suspect`, never straight to `done`.

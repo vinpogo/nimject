@@ -166,3 +166,16 @@ suite "drafts":
     check task.updated == task.created
     check task.related == @["a"]
     check parseTask(renderTask(task)).get == task
+
+suite "related paths":
+  test "paths from the repository root, globs included, stay inside":
+    for entry in ["src/a.nim", "src", "**/*.md", "a..b/c", ".tasks", "./src"]:
+      checkpoint entry
+      check not leavesRepository(entry)
+
+  test "absolute paths and .. leave it":
+    for entry in [
+      "/etc", "../x", "src/../../x", "src/..", "C:/x", "\\\\server\\x", "src\\..\\x"
+    ]:
+      checkpoint entry
+      check leavesRepository(entry)

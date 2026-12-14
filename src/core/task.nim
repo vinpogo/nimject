@@ -54,6 +54,13 @@ func parseStatus*(text: string): Result[Status, string] =
       return ok(status)
   err("'" & text & "' is not a status; one of " & toSeq(Status).mapIt($it).join(", "))
 
+func leavesRepository*(related: string): bool =
+  ## Whether a `related` entry is absolute or climbs out with `..`: §5.2 asks
+  ## for paths from the repository root.
+  related.startsWith("/") or related.startsWith("\\") or
+    (related.len >= 2 and related[1] == ':') or
+    related.replace('\\', '/').split('/').anyIt(it == "..")
+
 func newTask*(draft: Draft, id, now: string): Task =
   ## The open task `draft` becomes, created `now`.
   Task(

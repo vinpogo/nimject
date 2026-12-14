@@ -39,6 +39,26 @@ proc freshTaskRepo*(name: string): string =
   result = freshRepo(name)
   createDir(result / ".tasks")
 
+proc commitAt*(
+    repo, date, subject: string, files: openArray[(string, string)]
+): string =
+  ## Writes `files` (path relative to `repo`, contents), stages everything and
+  ## commits it as authored and committed at `date`. Returns the full hash.
+  for (path, contents) in files:
+    createDir(parentDir(repo / path))
+    writeFile(repo / path, contents)
+  let dated = "GIT_AUTHOR_DATE=" & date & " GIT_COMMITTER_DATE=" & date & " "
+  for command in [
+    "git add -A",
+    dated & "git -c user.name=t -c user.email=t@t commit -q --allow-empty -m " &
+      quoteShell(subject),
+  ]:
+    let (output, code) = execCmdEx(command, workingDir = repo)
+    doAssert code == 0, command & " failed: " & output
+  let (hash, code) = execCmdEx("git rev-parse HEAD", workingDir = repo)
+  doAssert code == 0, hash
+  hash.strip
+
 proc fixedBytes*(draws: seq[seq[byte]]): RandomBytes =
   ## Each call answers the next draw, the last one again once they run out.
   var calls = 0

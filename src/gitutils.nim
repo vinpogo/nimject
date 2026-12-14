@@ -1,9 +1,24 @@
 ## Reading git. nimject never changes a repository's history: committing is
 ## left to whoever runs it.
 
-import std/strutils
+import std/[options, strutils]
 import ./sysio
 import results
+
+type
+  FileChange* = object
+    path*: string
+    added*: Option[int] ## Lines; none for a binary file.
+    deleted*: Option[int]
+
+  Commit* = object
+    hash*: string
+    shortHash*: string
+    time*: int64 ## Committer time, seconds since the epoch.
+    subject*: string
+    files*: seq[FileChange] ## Only those the log was limited to.
+
+const FieldSeparator = '\x1f'
 
 proc failed(args: seq[string], message: string): string =
   "git " & args.join(" ") & " failed: " & message.strip()
@@ -34,3 +49,96 @@ proc commitHash*(repoRoot, revision: string): Result[string, string] =
   if ran.exitCode != 0:
     return err(refusal)
   ok(ran.output.strip())
+
+proc hasCommits*(repoRoot: string): Result[bool, string] =
+  ## Whether HEAD names a commit: a repository just created has none.
+  let ran =
+    ?runCommand("git", @["-C", repoRoot, "rev-parse", "--verify", "--quiet", "HEAD"])
+  ok(ran.exitCode == 0)
+
+func pathspecsFor*(related: seq[string], excluded: string): seq[string] =
+  ## Git pathspecs for paths and globs relative to the repository root, with
+  ## `excluded`, a directory relative to it, left out. `*` stays within a
+  ## directory, `**` crosses them, and a directory stands for all it holds.
+  for entry in related:
+    result.add(":(top,glob)" & entry)
+  result.add(":(top,exclude)" & excluded)
+
+func lineCount(text: string): Option[int] =
+  ## Numstat writes `-` for a binary file.
+  let parsed = catch(parseInt(text))
+  if parsed.isOk:
+    some(parsed.get)
+  else:
+    none(int)
+
+func fileChangeIn(entry: string): Option[FileChange] =
+  ## One numstat entry: added, deleted and the path, tab-separated.
+  let parts = entry.strip(trailing = false, chars = {'\n'}).split('\t', maxsplit = 2)
+  if parts.len < 3:
+    return none(FileChange)
+  some(
+    FileChange(path: parts[2], added: lineCount(parts[0]), deleted: lineCount(parts[1]))
+  )
+
+func commitIn(header: string): Option[Commit] =
+  let fields = header.split(FieldSeparator)
+  if fields.len < 4:
+    return none(Commit)
+  let time = catch(parseBiggestInt(fields[2]))
+  if time.isErr:
+    return none(Commit)
+  some(
+    Commit(
+      hash: fields[0],
+      shortHash: fields[1],
+      time: time.get,
+      subject: fields[3 ..^ 1].join($FieldSeparator),
+    )
+  )
+
+func parseLog*(output: string): seq[Commit] =
+  ## What `git log -z --numstat` prints with `LogFormat`. Every commit opens
+  ## with an empty field: a path is never empty, so nothing else is.
+  var fields = output.split('\0')
+  var startsCommit = true
+  for field in fields:
+    if field.len == 0:
+      startsCommit = true
+    elif startsCommit:
+      let maybeCommit = commitIn(field)
+      if maybeCommit.isSome:
+        result.add(maybeCommit.get)
+      startsCommit = false
+    elif result.len > 0:
+      let maybeChange = fileChangeIn(field)
+      if maybeChange.isSome:
+        result[^1].files.add(maybeChange.get)
+
+const LogFormat* = "%x00%H%x1f%h%x1f%ct%x1f%s"
+
+proc commitsTouching*(
+    repoRoot: string, pathspecs: seq[string], since: string
+): Result[seq[Commit], string] =
+  ## The commits HEAD contains, merges left out, that change a path
+  ## `pathspecs` match and were committed at `since` or later (by git's
+  ## reading of it), newest first, each with the matching files it changed.
+  ok(
+    parseLog(
+      ?runGit(
+        @[
+          "-C",
+          repoRoot,
+          "log",
+          "--no-merges",
+          "--no-renames",
+          "--numstat",
+          "-z",
+          "--format=" & LogFormat,
+          "--since=" & since,
+          "HEAD",
+          "--",
+        ] & pathspecs
+      )
+    )
+  )
