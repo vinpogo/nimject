@@ -30,10 +30,11 @@ commands, invariants.
 nimject is a single static binary. It needs `git` on the `PATH` and works
 inside a git repository only.
 
-- **npm** (once released): `npx @vingy/nimject`, or install
-  `@vingy/nimject` globally.
-- **Nix** (once the repository is public): `nix run github:vinpogo/nimject`,
-  or add the flake's `overlays.default` or `packages.<system>.default`.
+- **npm**: `npx @vingy/nimject`, or install `@vingy/nimject` globally.
+- **Nix**: `nix run github:vinpogo/nimject`, or add the flake's
+  `overlays.default` or `packages.<system>.default`.
+- **A binary**: download the one for your platform (Linux, macOS, Windows)
+  from the [releases](https://github.com/vinpogo/nimject/releases).
 - **From source**: clone the repository, then
 
   ```sh
@@ -41,9 +42,6 @@ inside a git repository only.
   just setup           # fetch the locked dependencies
   just build           # ./nimject
   ```
-
-The npm package and the public GitHub repository don't exist yet (task
-`14wv0`); until then, build from source.
 
 ## A task file
 
