@@ -111,7 +111,9 @@ done_when:
 `related` entries are paths from the repository root, or globs: `*`, `?`
 and `[…]` match within one directory, `**` across directories. A directory
 stands for everything in it. An absolute path or a `..` segment is not
-allowed; `reconcile` reports such a task instead of reading its history.
+allowed: `add` refuses it, `lint` reports it, and `reconcile` reports such
+a task instead of reading its history. Other commands read such a task as
+usual.
 
 Every value is text, also where YAML would read a number or a boolean
 (`id: 00123`, `title: yes`). Single values and list items are one line, with
@@ -195,7 +197,9 @@ in JSON is an object with every key of §5.2, spelled as in the file, and
 
 `add` takes the title as an argument, or a whole task from stdin with
 `add -`: Markdown with frontmatter holding any of `title`, `related`,
-`done_when`, `source` and `origin`, and a body; any other key is refused.
+`done_when`, `source` and `origin`, and a body; any other key is refused,
+and so is a `related` entry that is not a path from the repository root
+(§5.2).
 `source` is `manual` unless given. nimject fills in `id`, `status`,
 `created` and `updated`, and prints the new id. A refused task writes
 nothing.
@@ -223,8 +227,9 @@ deletion together with the work.
 `lint` reports every problem it finds, one line each as `<path>: <problem>`,
 the path relative to the repository root, sorted by path: a file that does
 not read as a task (§5.2), anything not named like a task (§4), an id that
-more than one file is named for, and a task that reads but is not in
-canonical form (§5.4). Without problems it says so in one line. `--json`
+more than one file is named for, a `related` entry that is not a path from
+the repository root (§5.2), one line for each, and a task that reads but is
+not in canonical form (§5.4). Without problems it says so in one line. `--json`
 prints one array of `{"path", "problem"}` objects, `[]` without problems.
 `--fix` rewrites every task that reads but is not in canonical form, says
 which it rewrote, and reports what remains; it is the only part of `lint`

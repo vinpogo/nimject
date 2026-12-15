@@ -158,6 +158,14 @@ suite "drafts":
       "unknown key 'status'"
     check parseDraft("---\nsource: manual\n---\n").error == "title: missing"
 
+  test "related entries outside the repository are refused":
+    check parseDraft("---\ntitle: T\nrelated: [/etc]\n---\n").error ==
+      "related: '/etc' is not a path from the repository root"
+    check parseDraft("---\ntitle: T\nrelated: [src/**/*.nim]\n---\n").isOk
+
+  test "a task file with such entries still reads":
+    check parseTask(taskText("related: [../x]\n")).get.related == @["../x"]
+
   test "a draft becomes an open task":
     let draft = Draft(title: "T", source: srcConversation, related: @["a"], body: "b")
     let task = newTask(draft, "k7m2q", "2026-12-14T13:02:11Z")

@@ -62,6 +62,8 @@ suite "nimject add":
       "stdin: does not begin with a `---` line"
     check addIn(repo, StdinTitle, "---\ntitle: T\nstatus: done\n---\n").error ==
       "stdin: unknown key 'status'"
+    check addIn(repo, StdinTitle, "---\ntitle: T\nrelated: [src, ../up]\n---\n").error ==
+      "stdin: related: '../up' is not a path from the repository root"
 
   test "without a task directory":
     check addIn(freshRepo("add-no-dir"), "Lost").error ==

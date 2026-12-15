@@ -48,6 +48,35 @@ suite "nimject lint":
         ".tasks/sub: not a regular file; the task directory holds task files only",
       ]
 
+  test "related entries outside the repository, one line each, file otherwise kept":
+    let repo = freshTaskRepo("lint-related")
+    let dir = repo / ".tasks"
+    writeFile(
+      dir / "k7m2q-t.md",
+      taskText("related:\n  - src/a.nim\n  - ../outside\n  - /etc\n", "body\n"),
+    )
+    writeFile(dir / "m8888-ok.md", canonical.replace("k7m2q", "m8888"))
+    let (code, effects) = lintIn(repo)
+    check code == ProblemsFound
+    check effects.lines ==
+      @[
+        ".tasks/k7m2q-t.md: related: '../outside' is not a path from the repository root",
+        ".tasks/k7m2q-t.md: related: '/etc' is not a path from the repository root",
+      ]
+
+  test "--fix leaves related entries alone and still reports them":
+    let repo = freshTaskRepo("lint-related-fix")
+    let path = repo / ".tasks" / "k7m2q-t.md"
+    writeFile(path, taskText("related: ['../x']\n", "body\n"))
+    let (code, effects) = lintIn(repo, fix = true)
+    check code == ProblemsFound
+    check effects.written.len == 1
+    check effects.lines ==
+      @[
+        ".tasks/k7m2q-t.md: rewritten in canonical form",
+        ".tasks/k7m2q-t.md: related: '../x' is not a path from the repository root",
+      ]
+
   test "a task not in canonical form is a problem, which --fix rewrites":
     let repo = freshTaskRepo("lint-canonical")
     let path = repo / ".tasks" / "k7m2q-t.md"

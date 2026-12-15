@@ -61,6 +61,10 @@ func leavesRepository*(related: string): bool =
     (related.len >= 2 and related[1] == ':') or
     related.replace('\\', '/').split('/').anyIt(it == "..")
 
+func notFromRoot*(related: string): string =
+  ## What is wrong with a `related` entry that `leavesRepository`.
+  "related: '" & related & "' is not a path from the repository root"
+
 func newTask*(draft: Draft, id, now: string): Task =
   ## The open task `draft` becomes, created `now`.
   Task(

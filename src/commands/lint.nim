@@ -9,7 +9,7 @@ import ../effects
 import ../gitutils
 import ../store
 import ../sysio
-import ../core/[ids, taskformat]
+import ../core/[ids, task, taskformat]
 
 const ProblemsFound* = 2 ## The exit code when lint finds any problem.
 
@@ -53,7 +53,11 @@ proc examine(taskDir, repoRoot: string): Result[Findings, string] =
     let task = taskIn(name, raw.get)
     if task.isErr:
       found(task.error)
-    elif renderTask(task.get) != raw.get:
+      continue
+    for entry in task.get.related:
+      if leavesRepository(entry):
+        found(notFromRoot(entry))
+    if renderTask(task.get) != raw.get:
       findings.unformatted.add(TaskFile(path: path, task: task.get))
   for id, paths in pathsById:
     if paths.len > 1:

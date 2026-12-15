@@ -199,6 +199,9 @@ proc parseDraft*(raw: string): Result[Draft, string] =
     draft.origin = some(?lineIn(fields["origin"], "origin"))
   if "related" in fields:
     draft.related = ?linesIn(fields["related"], "related")
+    for entry in draft.related:
+      if leavesRepository(entry):
+        return err(notFromRoot(entry))
   if "done_when" in fields:
     draft.doneWhen = ?linesIn(fields["done_when"], "done_when")
   ok(draft)

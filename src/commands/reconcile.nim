@@ -31,7 +31,7 @@ proc historyOf(repoRoot, taskDirPath: string, task: Task): Result[seq[Commit], s
   ## is asked for those since then, and the answer is checked to the second.
   for entry in task.related:
     if leavesRepository(entry):
-      return err("related: '" & entry & "' is not a path from the repository root")
+      return err(notFromRoot(entry))
   let pathspecs = pathspecsFor(task.related, relativePath(taskDirPath, repoRoot))
   let commits = ?commitsTouching(repoRoot, pathspecs, task.created)
   ok(commits.filterIt(dateOf(it) >= task.created))
