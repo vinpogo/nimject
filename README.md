@@ -100,7 +100,7 @@ A session in a fresh repository:
 
 ```console
 $ nimject init
-Created the task directory at /home/you/project/.tasks
+Created the task directory at .tasks
 $ nimject add "Write the changelog"
 ksae0
 $ nimject add - <<'EOF'

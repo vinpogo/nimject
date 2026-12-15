@@ -10,16 +10,19 @@ import ../sysio
 
 proc cmdInit*(ctx: Context, effects: var Effects): Result[void, string] =
   ## Creates the task directory at the root of the repository the working
-  ## directory is in, unless it is there already.
-  let dir = (?findRepoRoot(ctx.workingDir)) / TaskDirName
+  ## directory is in, unless it is there already. Names it relative to that
+  ## root, as every other command names paths.
+  let repoRoot = ?findRepoRoot(ctx.workingDir)
+  let dir = repoRoot / TaskDirName
+  let shown = relativePath(dir, repoRoot)
   if directoryAt(dir):
-    effects.add(say("The task directory is already at " & dir))
+    effects.add(say("The task directory is already at " & shown))
     return ok()
   if pathExists(dir):
-    return err(dir & " exists and is not a directory")
+    return err(shown & " exists and is not a directory")
   effects.add(createDirectory(dir))
   effects.add(writeTo(dir / KeepFileName, ""))
-  effects.add(say("Created the task directory at " & dir))
+  effects.add(say("Created the task directory at " & shown))
   ok()
 
 const InitCommand* = initCommand(

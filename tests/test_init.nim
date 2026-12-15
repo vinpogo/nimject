@@ -17,18 +17,17 @@ suite "nimject init":
       @[
         createDirectory(repo / ".tasks"),
         writeTo(repo / ".tasks" / ".gitkeep", ""),
-        say("Created the task directory at " & repo / ".tasks"),
+        say("Created the task directory at .tasks"),
       ]
 
   test "running it again changes nothing":
     let repo = freshTaskRepo("init-again")
-    check initIn(repo).get ==
-      @[say("The task directory is already at " & repo / ".tasks")]
+    check initIn(repo).get == @[say("The task directory is already at .tasks")]
 
-  test "refuses a file in the way":
+  test "refuses a file in the way, naming it from the repository root":
     let repo = freshRepo("init-file")
     writeFile(repo / ".tasks", "")
-    check initIn(repo).error == repo / ".tasks" & " exists and is not a directory"
+    check initIn(repo).error == ".tasks exists and is not a directory"
 
   test "refuses outside a git repository":
     let dir = freshDir("init-outside")
@@ -37,8 +36,7 @@ suite "nimject init":
 suite "nimject init, end to end":
   test "the directory is there afterwards, and a second run keeps what it holds":
     let repo = freshRepo("init-e2e")
-    check nimject("init", repo) ==
-      ("Created the task directory at " & repo / ".tasks", 0)
+    check nimject("init", repo) == ("Created the task directory at .tasks", 0)
     check readFile(repo / ".tasks" / ".gitkeep") == ""
     writeFile(repo / ".tasks" / "aaaaa-t.md", "kept")
     check nimject("init", repo).code == 0
