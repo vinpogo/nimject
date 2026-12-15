@@ -370,8 +370,4 @@ nimject ships a Claude Code plugin next to the binary:
 
 ## 11. Open questions
 
-- Whether `harvest` files directly or only proposes, leaving the agent to
-  file what is worth keeping. An agent's todo list is mostly the steps of
-  the work at hand; a step left open when a session ends may be dropped
-  work worth keeping, or detail nobody needs.
-- Whether `harvest` should also read `TodoWrite` todos (§8.3).
+None at the moment.
