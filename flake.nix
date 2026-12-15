@@ -75,6 +75,9 @@
           ];
 
           nativeBuildInputs = [ pkgs.makeWrapper ];
+
+          # Every consumer builds from source, and the suites need not run for them; `checks` runs them.
+          doCheck = false;
           nativeCheckInputs = [
             pkgs.gitMinimal
             pkgs.writableTmpDirAsHomeHook
@@ -150,7 +153,7 @@
           pkgs = nixpkgs.legacyPackages.${system};
         in
         {
-          nimject = self.packages.${system}.nimject;
+          nimject = self.packages.${system}.nimject.overrideAttrs { doCheck = true; };
           results-matches-nimble-lock = matchesLock pkgs "results" nim-results;
           yaml-matches-nimble-lock = matchesLock pkgs "yaml" nim-yaml;
         }
