@@ -14,9 +14,11 @@ proc input(event, cwd: string, transcript = ""): string =
     node["transcript_path"] = %transcript
   $node
 
-proc hookFrom(workingDir, stdin: string): Result[Effects, string] =
+const TodoTools = @[("CLAUDE_CODE_ENABLE_TODO_TOOLS", "1")]
+
+proc hookFrom(workingDir, stdin: string, env = TodoTools): Result[Effects, string] =
   var effects: Effects
-  ?cmdHook(testContext(workingDir, stdin, TwoIds), effects)
+  ?cmdHook(testContext(workingDir, stdin, TwoIds, env), effects)
   ok(effects)
 
 proc writeTask(repo, id, status: string) =
@@ -52,6 +54,23 @@ suite "nimject hook":
             "1 file there does not read as a task; `nimject lint` says why."
         )
       ]
+
+  test "and, unless the todo tools are turned on, to file undone work by hand":
+    let repo = freshTaskRepo("hook-start-no-todo-tools")
+    let byHand =
+      "nimject: no tasks in .tasks. If you have no TaskCreate or TodoWrite tool, " &
+      "no todo list is filed for you when the session ends: file work you leave " &
+      "undone with `nimject add` before ending your turn."
+    for env in [
+      newSeq[(string, string)](),
+      @[("CLAUDE_CODE_ENABLE_TODO_TOOLS", "0")],
+      @[("CLAUDE_CODE_ENABLE_TODO_TOOLS", "")],
+    ]:
+      check hookFrom(repo, input("SessionStart", repo), env).get == @[say(byHand)]
+    for value in ["1", "true", "TRUE", "yes", "on"]:
+      check hookFrom(
+        repo, input("SessionStart", repo), @[("CLAUDE_CODE_ENABLE_TODO_TOOLS", value)]
+      ).get == @[say("nimject: no tasks in .tasks.")]
 
   test "SessionStart looks up the repository root once":
     let repo = freshTaskRepo("hook-start-once")
@@ -107,6 +126,7 @@ suite "nimject hook":
       "hook input: no transcript_path"
 
   test "end to end: a session starts, then ends":
+    putEnv("CLAUDE_CODE_ENABLE_TODO_TOOLS", "1")
     let repo = freshTaskRepo("hook-e2e")
     check nimject("hook", repo, input("SessionStart", repo)) ==
       ("nimject: no tasks in .tasks.", 0)

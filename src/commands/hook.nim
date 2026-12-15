@@ -21,6 +21,11 @@ type HookInput = object
 const
   StartEvent = "SessionStart"
   HarvestEvents = ["SessionEnd", "PreCompact"]
+  TodoToolsVariable = "CLAUDE_CODE_ENABLE_TODO_TOOLS"
+  WithoutTodoTools =
+    "If you have no TaskCreate or TodoWrite tool, no todo list is filed for you " &
+    "when the session ends: file work you leave undone with `nimject add` " &
+    "before ending your turn."
 
 func text(input: JsonNode, key: string): Option[string] =
   let node = input{key}
@@ -70,6 +75,9 @@ func summary(found: seq[Entry], shownDir: string): string =
         " not read as a task; `nimject lint` says why."
     )
 
+func turnedOn(value: string): bool =
+  value.toLowerAscii in ["1", "true", "yes", "on"]
+
 proc cmdHook*(ctx: Context, effects: var Effects): Result[void, string] =
   let input = ?parseHookInput(?ctx.readStdin()).mapErr(e => "hook input: " & e)
   if input.event != StartEvent and input.event notin HarvestEvents:
@@ -83,7 +91,12 @@ proc cmdHook*(ctx: Context, effects: var Effects): Result[void, string] =
   let taskDir = maybeTaskDir.get
   if input.event == StartEvent:
     let shownDir = relativePath(taskDir, maybeRoot.get)
-    effects.add(say(summary(?entries(taskDir), shownDir)))
+    var line = summary(?entries(taskDir), shownDir)
+    # Only the agent knows whether it has todo tools; the variable is the one
+    # sign of them the hook gets.
+    if not ctx.environment(TodoToolsVariable).turnedOn:
+      line.add(" " & WithoutTodoTools)
+    effects.add(say(line))
     return ok()
   if input.transcript.isNone:
     return err("hook input: no transcript_path")

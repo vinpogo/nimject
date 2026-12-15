@@ -111,6 +111,10 @@ proc writeError*(message: string) =
 proc readStdin*(): Result[string, string] =
   catch(stdin.readAll()).mapErr(e => e.msg)
 
+proc environmentVariable*(name: string): string =
+  ## Empty when the variable is not set.
+  getEnv(name)
+
 proc randomBytes*(count: int): Result[seq[byte], string] =
   ## From the operating system's source of randomness.
   catch(urandom(count)).mapErr(e => e.msg)

@@ -68,15 +68,24 @@ proc fixedBytes*(draws: seq[seq[byte]]): RandomBytes =
     ok(bytes)
 
 proc testContext*(
-    workingDir: string, stdin = "", draws = @[@[20'u8, 7, 19, 2, 23]]
+    workingDir: string,
+    stdin = "",
+    draws = @[@[20'u8, 7, 19, 2, 23]],
+    env: seq[(string, string)] = @[],
 ): Context =
-  ## At `TestNow`, with `stdin` and random bytes that draw the id `m7k2q`.
+  ## At `TestNow`, with `stdin`, random bytes that draw the id `m7k2q`, and
+  ## only the variables of `env` set.
   Context(
     workingDir: workingDir,
     now: TestNow,
     randomBytes: fixedBytes(draws),
     readStdin: proc(): Result[string, string] =
       ok(stdin),
+    environment: proc(name: string): string =
+      for (key, value) in env:
+        if key == name:
+          return value
+      "",
   )
 
 proc taskText*(extra = "", body = ""): string =

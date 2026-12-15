@@ -54,6 +54,12 @@ todo by hand as well: once it is filed, mark it completed or delete it from
 your list. A harvested task can be work you are still doing, filed at a
 compaction; close it with that work.
 
+Without a todo tool (neither TaskCreate nor TodoWrite among your tools),
+nothing is filed for you. Before you end a turn that leaves work of the
+session undone, file that work with `nimject add`, unless the user is about
+to answer and you will go on with it. Close it with that work if you do it
+after all.
+
 ## Close a task in the commit that finishes it
 
 - `nimject done <id>` when the work is done, `nimject drop <id>` when it

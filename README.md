@@ -181,11 +181,17 @@ It stays quiet in repositories without `.tasks/`. In one with it:
 
 Harvest needs Claude Code's todo tools, which it offers by default only on
 older models. On current models turn them on, for example in
-`~/.claude/settings.json`:
+`~/.claude/settings.json`, or for everyone in a repository in its
+`.claude/settings.json`:
 
 ```json
 { "env": { "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1" } }
 ```
+
+Until you do, the session start tells the agent to file the work it leaves
+undone with `nimject add` if it has no todo tool. That catches less: work
+the agent planned but had not filed is lost when the session ends in the
+middle of a turn.
 
 A session killed outright (SIGKILL, a crash) is not harvested until it is
 resumed and ends again; run `nimject harvest --transcript <path>` on its

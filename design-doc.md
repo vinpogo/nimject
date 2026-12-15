@@ -401,7 +401,9 @@ the directory the session started in.
   and counts the tasks by status, leaving out statuses no task has:
   ``nimject: 3 tasks in .tasks: 2 open, 1 active. `nimject list` lists
   them.``, or `nimject: no tasks in .tasks.`. Files named like a task that
-  do not read as one are counted at the end of the line. The event fires
+  do not read as one are counted at the end of the line, followed, unless
+  `CLAUDE_CODE_ENABLE_TODO_TOOLS` is on, by the sentence for sessions
+  without todo tools (§10.2). The event fires
   again after a compaction, `/clear` and a resume, so the count stays
   current.
 - `SessionEnd` and `PreCompact`: `harvest` (§8) of `transcript_path`, run
@@ -424,7 +426,16 @@ documentation. Each item says which.
   `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`, when a session names them in its
   allowed tools, or in background and cloud sessions. A session without
   them leaves no todos, and the hooks harvest nothing. A plugin cannot turn
-  them on; the user sets the variable.
+  them on (it has no `env`, and a `SessionStart` hook's `CLAUDE_ENV_FILE`
+  reaches only the agent's shell commands); the user sets the variable, in
+  their own settings or in a repository's `.claude/settings.json`. Nor can
+  the hook tell whether the session has the tools: its input names no
+  tools, and the model only sometimes. So unless
+  `CLAUDE_CODE_ENABLE_TODO_TOOLS` is on in the hook's environment, the
+  `SessionStart` line (§10.1) ends with a sentence asking an agent without
+  the tools to file the work it leaves undone with `add` before it ends its
+  turn; the skill says the same. That files less than a harvest would: work
+  planned in a turn the session ended in the middle of is lost.
 - **Killed sessions** (tested). `SessionEnd` fires when a session exits
   normally, on SIGTERM and SIGHUP, when its terminal is closed, and when an
   Agent SDK session is closed or aborted, or its host process is killed.
