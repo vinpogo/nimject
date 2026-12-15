@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.3] - 2026-12-15
+
+### nix
+- Installing nimject through the Nix flake no longer runs its test suites, so the build takes seconds instead of minutes.
+
+### Commits
+- perf(nix): skip the test suites when building the package
+- chore: name 0.0.2 as the first release with nimject hook
+
 ## [0.0.2] - 2026-12-15
 
 ### Commits
