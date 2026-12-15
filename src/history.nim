@@ -55,3 +55,9 @@ proc resolveClosed*(
       )
     )
   )
+
+proc everCommitted*(repoRoot, taskDir, text: string): Result[bool, string] =
+  ## Whether `text` was ever part of a task file in a commit HEAD contains:
+  ## how a task closed since is still found by what it said, such as its
+  ## origin.
+  everMentioned(repoRoot, text, @[":(top)" & relativePath(taskDir, repoRoot)])

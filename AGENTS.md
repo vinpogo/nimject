@@ -39,8 +39,9 @@ the ones above it in this list.
 
 - `src/core/`: the domain, pure. The task model (`task.nim`), ids and file
   names (`ids.nim`), the text format (`taskformat.nim`), tasks as JSON
-  (`taskjson.nim`, the one shape every `--json` uses). No I/O, no effects,
-  no git.
+  (`taskjson.nim`, the one shape every `--json` uses), the todo list a
+  Claude Code transcript leaves (`transcript.nim`). No I/O, no effects, no
+  git.
 - `src/sysio.nim`, `src/gitutils.nim`: the only modules that touch the
   operating system or run git. Everything returns `Result`.
 - `src/effects.nim`: the changes a command asks for, as data. `perform` is

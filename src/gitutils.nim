@@ -172,3 +172,16 @@ proc fileBefore*(repoRoot, hash, path: string): Result[string, string] =
   ## The file at `path`, relative to the repository root, byte for byte as it
   ## was in the first parent of commit `hash`.
   runGit(@["-C", repoRoot, "cat-file", "blob", hash & "^:" & path])
+
+proc everMentioned*(
+    repoRoot, text: string, pathspecs: seq[string]
+): Result[bool, string] =
+  ## Whether a commit HEAD contains added or removed `text`, taken literally,
+  ## in a file `pathspecs` match.
+  if not ?hasCommits(repoRoot):
+    return ok(false)
+  let found = ?runGit(
+    @["-C", repoRoot, "log", "--format=%H", "-n", "1", "-S" & text, "HEAD", "--"] &
+      pathspecs
+  )
+  ok(found.strip.len > 0)

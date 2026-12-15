@@ -15,8 +15,9 @@ built for two things:
 - **Reconcile**: gather the commits that may have solved an open task as a
   side effect of other work, so an agent can judge it. Working now.
 - **Capture**: file a session's unfinished todos from its Claude Code
-  transcript, without the agent having to remember them. Not built yet
-  (`harvest` and the Claude Code plugin, tasks `yef4n` and `kjn2v`).
+  transcript, without the agent having to remember them. `harvest` works
+  now; the Claude Code plugin that runs it when a session ends isn't built
+  yet (task `kjn2v`).
 
 nimject decides nothing that needs judgment: it stores, lists, checks and
 collects evidence, and the agent judges. It makes no network calls, needs
@@ -86,12 +87,13 @@ stdout). `nimject help` and `nimject <command> --help` list the rest.
 | `init` | create `.tasks/` at the repository root |
 | `add <title>`, `add -` | create an open task, from a title or a whole task on stdin; prints its id |
 | `list [--status <s>]` | the tasks, newest first |
-| `show <id>` | one task file, as it is |
+| `show <id>` | one task file, as it is; for a closed task, as it was and the commit that closed it |
 | `start <id>` | `open` or `suspected` → `active` |
 | `suspect <id> --commit <rev> --reason <text>` | → `suspected`, recording the evidence |
 | `reopen <id>` | → `open`, dropping the evidence |
 | `done <id>`, `drop <id>` | close the task: delete its file |
 | `lint [--fix]` | check every file in `.tasks/`; `--fix` rewrites tasks in canonical form |
+| `harvest --transcript <path>` | file a Claude Code session's unfinished todos as open tasks, each once |
 | `reconcile` | for every task, the commits since it was created that touch its `related` paths |
 
 A session in a fresh repository:
@@ -160,8 +162,10 @@ with `1`.
 ## Using it with Claude Code
 
 The plugin that does this by itself (a skill, plus hooks that run
-`harvest` when a session ends) isn't built yet. Until then, tell the agent
-in the repository's `CLAUDE.md` or `AGENTS.md`:
+`harvest` when a session ends) isn't built yet. Until then, run `nimject
+harvest --transcript <path>` on a session's transcript (Claude Code keeps
+them in `~/.claude/projects/`), and tell the agent in the repository's
+`CLAUDE.md` or `AGENTS.md`:
 
 ```markdown
 ## Tasks

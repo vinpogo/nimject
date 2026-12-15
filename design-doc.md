@@ -246,6 +246,10 @@ prints one array of `{"path", "problem"}` objects, `[]` without problems.
 which it rewrote, and reports what remains; it is the only part of `lint`
 that changes files. While any problem remains, `lint` exits with `2`.
 
+`harvest` prints one line per task it files, `<id>  <title>`, in the order
+the todos were created, and says on stderr when it files none. A relative
+`--transcript` path is read from the working directory.
+
 Exit codes: `0` success, `1` usage error or failure, `2` `lint` found
 problems.
 
@@ -282,8 +286,12 @@ agent's todos with its task tools (the default since Claude Code 2.1.268);
 
 The latest list is what replaying every call that counts, in transcript
 order, leaves. Its todos with status `pending` or `in_progress` are
-unfinished; each becomes a task with `title` from `subject` and the body
-from `description`.
+unfinished; each becomes a task with `title` from `subject`, its
+whitespace, line breaks included, run together into single spaces, and the
+body from `description`, without trailing whitespace or leading blank
+lines. An update naming a todo that is not on the list, or a status other
+than those above, changes nothing. A todo without a subject is not filed;
+`harvest` says so on stderr.
 
 ### 8.2 Origin
 
