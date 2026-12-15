@@ -6,6 +6,8 @@ import results
 import ../cli
 import ../context
 import ../effects
+import ../gitutils
+import ../history
 import ../store
 import ../core/[ids, task, taskformat]
 
@@ -18,8 +20,9 @@ proc draftFrom(ctx: Context, title: string): Result[Draft, string] =
 
 proc cmdAdd*(ctx: Context, title: string, effects: var Effects): Result[void, string] =
   let taskDir = ?findTaskDir(ctx.workingDir)
+  let repoRoot = ?findRepoRoot(ctx.workingDir)
   let draft = ?draftFrom(ctx, title)
-  let id = ?freshId(?takenIds(taskDir), ctx.randomBytes)
+  let id = ?freshId(?idsInUse(repoRoot, taskDir), ctx.randomBytes)
   effects.add(save(newTaskFile(taskDir, newTask(draft, id, ctx.now))))
   effects.add(say(id))
   ok()

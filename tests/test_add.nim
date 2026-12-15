@@ -1,7 +1,7 @@
-import std/[options, os, sequtils, unittest]
+import std/[options, os, sequtils, strutils, unittest]
 import results
 import effects
-import commands/add
+import commands/[add, show]
 import core/[ids, task, taskformat]
 import support
 
@@ -68,6 +68,51 @@ suite "nimject add":
   test "without a task directory":
     check addIn(freshRepo("add-no-dir"), "Lost").error ==
       "no task directory here or above; run `nimject init` to create one"
+
+suite "nimject add, never an id a closed task had":
+  const
+    ClosedDraw = @[19'u8, 7, 20, 2, 23] ## k7m2q, the id of `taskText`.
+    NextDraw = @[0'u8, 0, 0, 0, 1] ## 00001
+  const NoFiles: seq[(string, string)] = @[]
+
+  proc fileTask(repo, taskDir: string) =
+    discard commitAt(
+      repo,
+      "2026-12-14T12:00:00Z",
+      "feat: file k7m2q",
+      {taskDir & "/k7m2q-t.md": taskText()},
+    )
+    removeFile(repo / taskDir / "k7m2q-t.md")
+
+  proc addAgain(dir: string): Result[Effects, string] =
+    var effects: Effects
+    ?cmdAdd(testContext(dir, draws = @[ClosedDraw, NextDraw]), "Again", effects)
+    ok(effects)
+
+  test "a task closed in history keeps its id, and show still finds it":
+    let repo = freshTaskRepo("add-closed")
+    fileTask(repo, ".tasks")
+    discard commitAt(repo, "2026-12-14T13:00:00Z", "fix: close k7m2q", NoFiles)
+    let effects = addAgain(repo).get
+    check effects[1] == say("00001")
+    check perform(effects.written).isOk
+    var shown: Effects
+    check cmdShow(testContext(repo), "k7m2q", false, shown).isOk
+    check shown[0].text.contains("title: T")
+    check shown[1].text.endsWith("fix: close k7m2q")
+
+  test "a task closed but not committed yet keeps its id":
+    let repo = freshTaskRepo("add-closed-uncommitted")
+    fileTask(repo, ".tasks")
+    check addAgain(repo).get[1] == say("00001")
+
+  test "in a task directory below the repository root":
+    let repo = freshRepo("add-closed-nested")
+    createDir(repo / "sub" / ".tasks")
+    fileTask(repo, "sub/.tasks")
+    check addAgain(repo / "sub").get[1] == say("00001")
+    discard commitAt(repo, "2026-12-14T13:00:00Z", "fix: close k7m2q", NoFiles)
+    check addAgain(repo / "sub").get[1] == say("00001")
 
 suite "nimject add, end to end":
   test "tasks land in the task directory, each with its own id":

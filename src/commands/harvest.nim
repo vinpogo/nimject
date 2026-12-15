@@ -30,7 +30,7 @@ proc cmdHarvest*(
   let path = absolutePath(maybeTranscript.get, ctx.workingDir)
   let todos = unfinishedTodos(?readFileContents(path).mapErr(e => path & ": " & e))
   let open = ?filedOrigins(taskDir)
-  var taken = ?takenIds(taskDir)
+  var taken = ?idsInUse(repoRoot, taskDir)
   var filed: seq[TaskFile]
   for todo in todos:
     if todo.origin in open or ?everCommitted(repoRoot, taskDir, todo.origin):

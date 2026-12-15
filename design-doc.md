@@ -61,8 +61,9 @@ and collects evidence; the calling agent judges.
 - `<id>` is 5 characters from the alphabet
   `0123456789abcdefghjkmnpqrstvwxyz` (Crockford base32, lowercase), chosen
   at random when the task is created, never one a file in the task
-  directory already starts with. Random ids let tasks created on different
-  branches merge without colliding.
+  directory already starts with, and never one a closed task had, so that an
+  id names one task for good (§7, `show`). Random ids let tasks created on
+  different branches merge without colliding.
 - `<slug>` is lowercase ASCII words joined by `-`, taken from the title
   when the task is created, at most 40 characters; `task` when the title has
   no ASCII letters or digits. It only makes listings

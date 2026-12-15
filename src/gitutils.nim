@@ -168,6 +168,28 @@ proc commitsDeleting*(
     )
   )
 
+proc filesAtHead*(repoRoot, directory: string): Result[seq[string], string] =
+  ## The paths, relative to the repository root, of what `directory`, relative
+  ## to it too, holds at HEAD; nothing when HEAD has no such directory.
+  let listed = ?runGit(
+    @[
+      "-C",
+      repoRoot,
+      "ls-tree",
+      "-z",
+      "--name-only",
+      "--full-name",
+      "HEAD",
+      "--",
+      directory & "/",
+    ]
+  )
+  var paths: seq[string]
+  for path in listed.split('\0'):
+    if path.len > 0:
+      paths.add(path)
+  ok(paths)
+
 proc fileBefore*(repoRoot, hash, path: string): Result[string, string] =
   ## The file at `path`, relative to the repository root, byte for byte as it
   ## was in the first parent of commit `hash`.

@@ -53,7 +53,8 @@ the ones above it in this list.
   again keeps the file it was read from.
 - `src/history.nim`: closed tasks, from git history (`resolveClosed`: the
   latest deletion of a task file whose id starts with a prefix, and the file
-  as it was before it).
+  as it was before it; `idsInUse`: the ids a new task must not take, those
+  of closed tasks included).
 - `src/context.nim`: what a command takes from the world: working
   directory, the time of the run, randomness, stdin. Commands never call
   `getTime`, read stdin or draw random bytes themselves.

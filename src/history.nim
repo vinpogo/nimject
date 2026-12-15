@@ -56,6 +56,19 @@ proc resolveClosed*(
     )
   )
 
+proc idsInUse*(repoRoot, taskDir: string): Result[seq[string], string] =
+  ## The ids a new task must not take (§5.1): those a file of the task
+  ## directory starts with, on disk or at HEAD, which covers a task closed but
+  ## not committed yet, and those of the tasks closed in its history, which
+  ## `show` still finds.
+  var ids = ?takenIds(taskDir)
+  if ?hasCommits(repoRoot):
+    for path in ?filesAtHead(repoRoot, relativePath(taskDir, repoRoot)):
+      let maybeId = idTakenBy(extractFilename(path))
+      if maybeId.isSome:
+        ids.add(maybeId.get)
+  ok(ids & (?deletions(repoRoot, taskDir, "")).mapIt(it.id))
+
 proc everCommitted*(repoRoot, taskDir, text: string): Result[bool, string] =
   ## Whether `text` was ever part of a task file in a commit HEAD contains:
   ## how a task closed since is still found by what it said, such as its
