@@ -16,7 +16,7 @@ done_when:
 `plugin.json` has no `version`, so an installed plugin tracks the commits of
 the default branch, while the binary comes from a release. A hook that needs
 a command newer than the binary on the PATH fails at every session start
-(`nimject hook` itself only exists from the release after 0.0.1).
+(`nimject hook` itself only exists from 0.0.2 on).
 `claude plugin validate` warns about the missing version.
 
 ## Sketch
