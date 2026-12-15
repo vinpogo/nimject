@@ -53,6 +53,7 @@
           ./config.nims
           (lib.fileset.fileFilter (file: file.hasExt "nim") ./src)
           (lib.fileset.fileFilter (file: file.hasExt "nim") ./tests)
+          ./tests/fixtures
         ];
       };
 
