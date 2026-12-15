@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.4] - 2026-12-15
+
+### Commits
+- fix(plugin): follow nimject releases and say when nimject lacks hook
+- perf(hook): look up the repository root once on SessionStart
+- feat(hook): ask agents without todo tools to file undone work by hand
+- chore: file tasks from the codebase review
+
 ## [0.0.3] - 2026-12-15
 
 ### nix
