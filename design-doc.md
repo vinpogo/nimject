@@ -367,7 +367,10 @@ judges solved to `suspected` with `suspect`, never straight to `done`.
 ## 10. Agent integration
 
 nimject ships a Claude Code plugin in its repository, which is also a
-plugin marketplace that lists it. The plugin needs `nimject` on the `PATH`.
+plugin marketplace that lists it. The plugin needs `nimject` on the `PATH`,
+of the release the plugin's version names or newer. The plugin carries the
+version of the release it comes with, and only a release changes it, so an
+installed plugin is updated when nimject is released, not with every commit.
 It holds:
 
 - a skill that teaches an agent when to file a task, how to write one, how
@@ -378,7 +381,9 @@ It holds:
   (`SessionEnd`). Not after every turn (`Stop`): Claude Code writes the
   transcript asynchronously, so at `Stop` it may not yet hold the turn's
   last calls, and a todo completed in that turn would be filed as
-  unfinished.
+  unfinished. Where the `nimject` on the `PATH` has no `hook` command, or
+  there is none, the hooks fail with a line on stderr that says so and
+  asks for the nimject release of the plugin's version.
 
 ### 10.1 `hook`
 

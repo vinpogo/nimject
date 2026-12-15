@@ -110,9 +110,11 @@ binary, and `claude plugin validate plugin` checks it against Claude Code.
 
 ## Releasing
 
-- `just bump` cuts a release: nimver sets the version in both manifests
-  (`nimject.nimble`, `package.json`), writes `CHANGELOG.md`, commits and
-  tags `v<version>`. Push with `git push --follow-tags`.
+- `just bump` cuts a release: nimver sets the version in the three
+  manifests (`nimject.nimble`, `package.json`,
+  `plugin/.claude-plugin/plugin.json`), writes `CHANGELOG.md`, commits and
+  tags `v<version>`. Push with `git push --follow-tags`. An installed plugin
+  updates only when its version changes, so it follows the releases.
 - The tag runs `.github/workflows/release.yml`: static binaries for Linux
   (musl), macOS and Windows, the npm package `@vingy/nimject`, and a GitHub
   release whose notes are nimver's changelog entry.

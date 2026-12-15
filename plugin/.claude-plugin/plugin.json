@@ -1,5 +1,6 @@
 {
   "name": "nimject",
+  "version": "0.0.3",
   "description": "Agents keep their open work in .tasks/ with nimject, without being reminded: a skill for filing, reconciling and closing tasks, and hooks that report the open tasks and harvest unfinished todos",
   "author": {
     "name": "vingy",

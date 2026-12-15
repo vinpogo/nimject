@@ -160,7 +160,8 @@ with `1`.
 ## Using it with Claude Code
 
 This repository is a Claude Code plugin marketplace. Install the plugin
-once, with `nimject` on your `PATH`:
+once, with `nimject` on your `PATH`; the plugin's version names the nimject
+release it needs, or a newer one:
 
 ```sh
 claude plugin marketplace add vinpogo/nimject

@@ -1,6 +1,6 @@
 ## The Claude Code plugin (design-doc §10) against the binary it drives.
 
-import std/[json, os, sets, strutils, unittest]
+import std/[json, os, osproc, sequtils, sets, strtabs, strutils, unittest]
 import results
 import effects
 import commands/hook
@@ -20,6 +20,25 @@ proc hookCommands(): HashSet[string] =
       for hook in group["hooks"]:
         result.incl(hook["type"].getStr & ": " & hook["command"].getStr)
 
+proc runHook(path, dir, input: string): tuple[stdout, stderr: string, code: int] =
+  ## The plugin's hook command run as Claude Code runs it, by `sh -c`, with
+  ## `path` first on the PATH.
+  let command = hookCommands().toSeq[0].split(": ", maxsplit = 1)[1]
+  var env = newStringTable()
+  for key, value in envPairs():
+    env[key] = value
+  env["PATH"] = path & PathSep & getEnv("PATH")
+  let outFile = dir / "hook.stdout"
+  let errFile = dir / "hook.stderr"
+  let (_, code) = execCmdEx(
+    "sh -c " & quoteShell(command) & " >" & quoteShell(outFile) & " 2>" &
+      quoteShell(errFile),
+    env = env,
+    workingDir = dir,
+    input = input,
+  )
+  (readFile(outFile), readFile(errFile), code)
+
 suite "the Claude Code plugin":
   test "the marketplace lists the plugin under its own name":
     let marketplace = parseFile(ProjectRoot / ".claude-plugin" / "marketplace.json")
@@ -30,9 +49,37 @@ suite "the Claude Code plugin":
     check entry["name"] ==
       parseFile(PluginDir / ".claude-plugin" / "plugin.json")["name"]
 
+  test "the plugin carries the version of the release it comes with":
+    let plugin = parseFile(PluginDir / ".claude-plugin" / "plugin.json")
+    check plugin["version"] == parseFile(ProjectRoot / "package.json")["version"]
+
   test "hooks run `nimject hook` at session start and end and before compaction":
     check hookEvents() == @["SessionStart", "PreCompact", "SessionEnd"]
-    check hookCommands() == toHashSet(["command: nimject hook"])
+    check hookCommands().len == 1
+    check hookCommands().toSeq[0].startsWith("command: nimject hook || ")
+
+  test "the hook command runs `nimject hook`":
+    let repo = freshTaskRepo("plugin-hook-command")
+    let input = $(%*{"hook_event_name": "SessionStart", "cwd": repo})
+    let run = runHook(ProjectRoot, repo, input)
+    check run.code == 0
+    check run.stdout == "nimject: no tasks in .tasks.\n"
+    check run.stderr == ""
+
+  test "the hook command says so when nimject has no `hook`":
+    let dir = freshDir("plugin-old-nimject")
+    let oldNimject = dir / "nimject"
+    writeFile(
+      oldNimject,
+      "#!/bin/sh\n" & "[ \"$1\" = version ] && echo 0.0.1 && exit 0\n" &
+        "echo \"nimject: unknown command '$1'\" >&2\nexit 1\n",
+    )
+    setFilePermissions(oldNimject, {fpUserRead, fpUserWrite, fpUserExec})
+    let run = runHook(dir, dir, "{}")
+    check run.code == 1
+    check run.stdout == ""
+    check "(found: 0.0.1); install the nimject release of the plugin's version" in
+      run.stderr
 
   test "`nimject hook` takes every event the plugin hands it":
     let repo = freshTaskRepo("plugin-events")
