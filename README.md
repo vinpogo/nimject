@@ -182,11 +182,12 @@ Open work lives in `.tasks/`, managed with `nimject` (see its README).
   `done`.
 ```
 
-To find out what happened to a closed task, look for the commit that
-deleted its file:
+A closed task is still there in git history. `nimject show` falls back to
+it when no open task matches, printing the file as it was and the commit
+that closed it:
 
 ```sh
-git log --diff-filter=D -- '.tasks/58phk-*'
+nimject show 58phk
 ```
 
 ## License
