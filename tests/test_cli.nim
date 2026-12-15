@@ -1,4 +1,4 @@
-import std/[options, strutils, unittest]
+import std/[strutils, unittest]
 import results
 import cli
 import effects
