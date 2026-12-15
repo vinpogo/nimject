@@ -1,0 +1,36 @@
+# Changelog
+
+## [0.0.1] - 2026-12-15
+
+### Commits
+- feat: parse and write task files
+- build: add nix flake and justfile
+- chore: license under GPL-3.0-or-later
+- chore: remove stupid hook
+- feat: add init command
+- feat: add tasks with nimject add
+- refactor: layer core, store and commands, and make effects data
+- feat: one JSON shape for tasks
+- build: keep the nim cache inside each checkout
+- feat: lint the task directory
+- test: drop an unused import
+- feat: move tasks through their lifecycle
+- feat: list and show tasks
+- feat: --dry-run for every command
+- feat: reconcile open tasks against git history
+- docs: specify the transcript shape harvest reads
+- chore: rewrite the harvest task in canonical form
+- ci: test, package and release through GitHub Actions and npm
+- feat: lint and refuse related entries outside the repository
+- chore: file a task for init's absolute path
+- docs: write the README
+- feat: show closed tasks from git history
+- docs: point the README to show for closed tasks
+- test: drop an unused import from the CLI suite
+- docs: settle harvest's open questions
+- chore: note the baseline tag in the release task
+- feat: harvest unfinished todos from Claude Code transcripts
+- build: give the flake's tests their fixtures
+- ci: provide unzip on Windows runners for setup-nim-action
+- ci: check out symlinks as plain files on Windows runners
+- ci: smoke test the npm package on Node 24
