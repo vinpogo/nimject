@@ -48,11 +48,12 @@ EOF
 - `source: conversation` for work that came up while talking; leave it out
   for work the user asked you to file.
 
-The unfinished todos of your own todo list are filed by themselves when the
-session ends or is compacted (tasks with `source: harvest`). Do not file a
-todo by hand as well: once it is filed, mark it completed or delete it from
-your list. A harvested task can be work you are still doing, filed at a
-compaction; close it with that work.
+The todos of your own todo list are filed by themselves as you create them
+(tasks with `source: harvest`): `active` while in progress, and removed when
+you mark the todo completed or delete it. Do not file a todo by hand as
+well, and do not close or edit the task of a todo you are still working on:
+finish with the todo instead. A task you change by hand is no longer kept
+in step with its todo; close it yourself with its work.
 
 Without a todo tool (neither TaskCreate nor TodoWrite among your tools),
 nothing is filed for you. Before you end a turn that leaves work of the

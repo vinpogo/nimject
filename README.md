@@ -14,9 +14,10 @@ built for two things:
 
 - **Reconcile**: gather the commits that may have solved an open task as a
   side effect of other work, so an agent can judge it. Working now.
-- **Capture**: file a session's unfinished todos from its Claude Code
-  transcript, without the agent having to remember them. The Claude Code
-  plugin runs `harvest` when a session ends or is compacted.
+- **Capture**: file a Claude Code session's todos as tasks, without the
+  agent having to remember them. The Claude Code plugin files each todo as
+  the agent creates it, and runs `harvest` on the transcript when a session
+  ends or is compacted.
 
 nimject decides nothing that needs judgment: it stores, lists, checks and
 collects evidence, and the agent judges. It makes no network calls, needs
@@ -176,10 +177,13 @@ It stays quiet in repositories without `.tasks/`. In one with it:
 - **At session start** the agent is told how many tasks there are, e.g.
   ``nimject: 3 tasks in .tasks: 2 open, 1 active. `nimject list` lists
   them.``
+- **As the agent works**, each todo it creates becomes a task, `active`
+  while it is in progress, and goes away once the todo is completed or
+  deleted, unless someone changed the task file meanwhile.
 - **When a session ends or is compacted**, `harvest` files the session's
-  unfinished todos as tasks.
+  unfinished todos that are not tasks yet.
 
-Harvest needs Claude Code's todo tools, which it offers by default only on
+Both need Claude Code's todo tools, which it offers by default only on
 older models. On current models turn them on, for example in
 `~/.claude/settings.json`, or for everyone in a repository in its
 `.claude/settings.json`:
@@ -193,9 +197,11 @@ undone with `nimject add` if it has no todo tool. That catches less: work
 the agent planned but had not filed is lost when the session ends in the
 middle of a turn.
 
-A session killed outright (SIGKILL, a crash) is not harvested until it is
-resumed and ends again; run `nimject harvest --transcript <path>` on its
-transcript in `~/.claude/projects/` to file its todos by hand.
+Since todos are filed as they change, a session that ends without its
+hooks running (SIGKILL, a crash, a Delta thread archived) still leaves its
+undone todos as tasks. For todos the plugin did not see, run
+`nimject harvest --transcript <path>` on the session's transcript in
+`~/.claude/projects/`.
 [design-doc.md §10](./design-doc.md#10-agent-integration) has the details.
 
 For other agents, or without the plugin, tell the agent in the repository's

@@ -39,6 +39,10 @@ proc repoRootOf*(start: string): Result[Option[string], string] =
     return ok(none(string))
   ok(some(?realPath(ran.output.strip())))
 
+proc gitDirOf*(repoRoot: string): Result[string, string] =
+  ## The repository's git directory: a worktree's own, for a linked worktree.
+  ok((?runGit(@["-C", repoRoot, "rev-parse", "--absolute-git-dir"])).strip())
+
 proc findRepoRoot*(start: string): Result[string, string] =
   ## The root of the git repository `start` is in.
   let maybeRoot = ?repoRootOf(start)

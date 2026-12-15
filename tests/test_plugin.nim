@@ -53,10 +53,32 @@ suite "the Claude Code plugin":
     let plugin = parseFile(PluginDir / ".claude-plugin" / "plugin.json")
     check plugin["version"] == parseFile(ProjectRoot / "package.json")["version"]
 
-  test "hooks run `nimject hook` at session start and end and before compaction":
-    check hookEvents() == @["SessionStart", "PreCompact", "SessionEnd"]
+  test "hooks run `nimject hook` at session start and end, before compaction, and after each todo tool call":
+    check hookEvents() == @["SessionStart", "PostToolUse", "PreCompact", "SessionEnd"]
+    let toolHooks =
+      parseFile(PluginDir / "hooks" / "hooks.json")["hooks"]["PostToolUse"]
+    check toolHooks.len == 1
+    check toolHooks[0]["matcher"].getStr == "TaskCreate|TaskUpdate"
     check hookCommands().len == 1
     check hookCommands().toSeq[0].startsWith("command: nimject hook || ")
+
+  test "the hook command files a todo the agent creates":
+    let repo = freshTaskRepo("plugin-hook-todo")
+    let input = $(
+      %*{
+        "session_id": "s1",
+        "hook_event_name": "PostToolUse",
+        "cwd": repo,
+        "tool_name": "TaskCreate",
+        "tool_input": {"subject": "Write the retry test"},
+        "tool_response": {"task": {"id": "1"}},
+        "tool_use_id": "toolu_1",
+      }
+    )
+    let run = runHook(ProjectRoot, repo, input)
+    check run.code == 0
+    check run.stdout == ""
+    check taskFiles(repo).len == 1
 
   test "the hook command runs `nimject hook`":
     let repo = freshTaskRepo("plugin-hook-command")
@@ -87,8 +109,19 @@ suite "the Claude Code plugin":
     writeFile(transcript, "")
     for event in hookEvents():
       var effects: Effects
-      let stdin =
-        $(%*{"hook_event_name": event, "cwd": repo, "transcript_path": transcript})
+      let stdin = $(
+        %*{
+          "hook_event_name": event,
+          "cwd": repo,
+          "transcript_path": transcript,
+          "session_id": "s1",
+          "tool_name": "TaskCreate",
+          "tool_input": {"subject": "A"},
+          "tool_response": {"task": {"id": "1"}},
+          "tool_use_id": "toolu_1",
+        }
+      )
+      checkpoint event
       check cmdHook(testContext(repo, stdin), effects).isOk
 
   test "the skill has a description":

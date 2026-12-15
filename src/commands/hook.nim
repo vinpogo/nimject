@@ -11,16 +11,20 @@ import ../gitutils
 import ../store
 import ../sysio
 import ../core/task
+import ../core/transcript
+import ./capture
 import ./harvest
 
 type HookInput = object
   event: string
   cwd: string
   transcript: Option[string]
+  node: JsonNode ## The whole input.
 
 const
   StartEvent = "SessionStart"
   HarvestEvents = ["SessionEnd", "PreCompact"]
+  ToolEvent = "PostToolUse"
   TodoToolsVariable = "CLAUDE_CODE_ENABLE_TODO_TOOLS"
   WithoutTodoTools =
     "If you have no TaskCreate or TodoWrite tool, no todo list is filed for you " &
@@ -48,6 +52,7 @@ proc parseHookInput(raw: string): Result[HookInput, string] =
       event: maybeEvent.get,
       cwd: maybeCwd.get,
       transcript: input.text("transcript_path"),
+      node: input,
     )
   )
 
@@ -80,8 +85,13 @@ func turnedOn(value: string): bool =
 
 proc cmdHook*(ctx: Context, effects: var Effects): Result[void, string] =
   let input = ?parseHookInput(?ctx.readStdin()).mapErr(e => "hook input: " & e)
-  if input.event != StartEvent and input.event notin HarvestEvents:
+  if input.event notin [StartEvent, ToolEvent] and input.event notin HarvestEvents:
     return err("hook: nothing to do on " & input.event)
+  var maybeCall = none(TodoCall)
+  if input.event == ToolEvent:
+    maybeCall = ?todoCallOf(input.node).mapErr(e => "hook input: " & e)
+    if maybeCall.isNone:
+      return ok()
   let maybeRoot = ?repoRootOf(input.cwd)
   if maybeRoot.isNone:
     return ok()
@@ -98,6 +108,8 @@ proc cmdHook*(ctx: Context, effects: var Effects): Result[void, string] =
       line.add(" " & WithoutTodoTools)
     effects.add(say(line))
     return ok()
+  if maybeCall.isSome:
+    return captureTodo(ctx, maybeRoot.get, taskDir, maybeCall.get, effects)
   if input.transcript.isNone:
     return err("hook input: no transcript_path")
   var hookCtx = ctx
@@ -116,7 +128,8 @@ proc cmdHook*(ctx: Context, effects: var Effects): Result[void, string] =
 
 const HookCommand* = initCommand(
   name = "hook",
-  summary = "Run from a Claude Code hook: report open tasks, or harvest the session.",
+  summary =
+    "Run from a Claude Code hook: report open tasks, file todos, or harvest the session.",
   handler = proc(call: tuple[], effects: var Effects): Result[int, string] =
     ?cmdHook(?systemContext(), effects)
     ok(0),

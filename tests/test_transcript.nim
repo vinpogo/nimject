@@ -1,4 +1,5 @@
-import std/[options, sequtils, strutils, unittest]
+import std/[json, options, sequtils, strutils, unittest]
+import results
 import core/[task, transcript]
 import support
 
@@ -140,3 +141,53 @@ suite "the task a todo becomes":
 
   test "no subject, no task":
     check draftOf(Todo(callId: "c1", subject: " \n ")).isNone
+
+suite "the todo call a PostToolUse hook is handed":
+  proc hookInput(tool: string, input, response: JsonNode, session = "s1"): JsonNode =
+    %*{
+      "session_id": session,
+      "hook_event_name": "PostToolUse",
+      "tool_name": tool,
+      "tool_input": input,
+      "tool_response": response,
+      "tool_use_id": "toolu_1",
+    }
+
+  test "TaskCreate: the todo, with the id the result gives it":
+    let call = todoCallOf(
+      hookInput(
+        "TaskCreate",
+        %*{"subject": "alpha", "description": "first"},
+        %*{"task": {"id": "1", "subject": "alpha", "description": "first"}},
+      )
+    ).get.get
+    check call.kind == tcCreate
+    check (call.sessionId, call.todoId) == ("s1", "1")
+    check call.todo ==
+      Todo(callId: "toolu_1", subject: "alpha", description: "first", status: tdPending)
+    check call.todo.origin == "claude-code:toolu_1"
+
+  test "TaskUpdate: what it changes":
+    let call = todoCallOf(
+      hookInput(
+        "TaskUpdate",
+        %*{"taskId": "2", "status": "in_progress", "subject": "beta"},
+        %*{"success": true, "taskId": "2"},
+      )
+    ).get.get
+    check call.kind == tcUpdate
+    check call.todoId == "2"
+    check call.maybeStatus == some("in_progress")
+    check call.maybeSubject == some("beta")
+    check call.maybeDescription.isNone
+
+  test "nothing for another tool, or a call that did not take effect":
+    check todoCallOf(hookInput("Bash", %*{"command": "ls"}, %*{})).get.isNone
+    check todoCallOf(hookInput("TodoWrite", %*{"todos": []}, %*{})).get.isNone
+    check todoCallOf(hookInput("TaskUpdate", %*{"taskId": "2"}, %*{"success": false})).get.isNone
+    check todoCallOf(hookInput("TaskCreate", %*{"subject": "a"}, %*{})).get.isNone
+
+  test "a todo call without a session is refused":
+    check todoCallOf(
+      hookInput("TaskCreate", %*{"subject": "a"}, %*{"task": {"id": "1"}}, "")
+    ).error == "no session_id"

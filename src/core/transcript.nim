@@ -1,5 +1,6 @@
-## A Claude Code session transcript (design-doc §8.1) and the todo list it
-## leaves. Pure: reads text, no I/O.
+## Claude Code's todo tools: the todo list a session transcript leaves
+## (design-doc §8.1), and the one call a `PostToolUse` hook is handed (§8.4).
+## Pure: reads text and JSON, no I/O.
 
 import std/[json, options, sets, strutils, tables]
 import results
@@ -20,6 +21,21 @@ type
   Call = object
     id, name: string
     input: JsonNode
+
+  TodoCallKind* = enum
+    tcCreate
+    tcUpdate
+
+  TodoCall* = object ## A todo tool call that took effect, as a hook sees it.
+    sessionId*: string
+    todoId*: string ## Counts within the session.
+    case kind*: TodoCallKind
+    of tcCreate:
+      todo*: Todo
+    of tcUpdate:
+      maybeStatus*: Option[string]
+      maybeSubject*: Option[string]
+      maybeDescription*: Option[string]
 
   Outcome = object
     failed: bool
@@ -182,25 +198,88 @@ proc latestTodos*(transcript: string): seq[Todo] =
   for todo in todos.values:
     result.add(todo)
 
+func todoCallOf*(input: JsonNode): Result[Option[TodoCall], string] =
+  ## The todo tool call a `PostToolUse` hook's input reports; none for another
+  ## tool, or a call that did not take effect.
+  let tool = input{"tool_name"}.getStr
+  if tool notin [CreateTool, UpdateTool]:
+    return ok(none(TodoCall))
+  let sessionId = input{"session_id"}.getStr
+  if sessionId.len == 0:
+    return err("no session_id")
+  let toolInput = input{"tool_input"}
+  let response = input{"tool_response"}
+  if toolInput.isNil or toolInput.kind != JObject or response.isNil or
+      response.kind != JObject:
+    return ok(none(TodoCall))
+  if tool == CreateTool:
+    let callId = input{"tool_use_id"}.getStr
+    if callId.len == 0:
+      return err("no tool_use_id")
+    let maybeTodoId = idText(response{"task", "id"})
+    if maybeTodoId.isNone:
+      return ok(none(TodoCall))
+    return ok(
+      some(
+        TodoCall(
+          kind: tcCreate,
+          sessionId: sessionId,
+          todoId: maybeTodoId.get,
+          todo: Todo(
+            callId: callId,
+            subject: textField(toolInput, "subject").get(""),
+            description: textField(toolInput, "description").get(""),
+            status: tdPending,
+          ),
+        )
+      )
+    )
+  let maybeTodoId = idText(toolInput{"taskId"})
+  if maybeTodoId.isNone or not response{"success"}.getBool:
+    return ok(none(TodoCall))
+  ok(
+    some(
+      TodoCall(
+        kind: tcUpdate,
+        sessionId: sessionId,
+        todoId: maybeTodoId.get,
+        maybeStatus: textField(toolInput, "status"),
+        maybeSubject: textField(toolInput, "subject"),
+        maybeDescription: textField(toolInput, "description"),
+      )
+    )
+  )
+
 proc unfinishedTodos*(transcript: string): seq[Todo] =
   ## The latest list's todos that are pending or in progress.
   for todo in latestTodos(transcript):
     if todo.status != tdCompleted:
       result.add(todo)
 
+func titleOf*(subject: string): string =
+  ## A todo's subject as a task title: on one line.
+  subject.splitWhitespace.join(" ")
+
+func bodyOf*(description: string): string =
+  ## A todo's description as a task body.
+  let text =
+    description.strip(leading = false).strip(trailing = false, chars = Newlines)
+  if text.len > 0:
+    text & "\n"
+  else:
+    ""
+
 func draftOf*(todo: Todo): Option[Draft] =
   ## The task harvest files for a todo: its subject on one line as the title,
   ## its description as the body. None for a todo without a subject.
-  let title = todo.subject.splitWhitespace.join(" ")
+  let title = titleOf(todo.subject)
   if title.len == 0:
     return none(Draft)
-  let description =
-    todo.description.strip(leading = false).strip(trailing = false, chars = Newlines)
   some(
     Draft(
       title: title,
       source: srcHarvest,
       origin: some(todo.origin),
-      body: (if description.len > 0: description & "\n" else: ""),
+      body: bodyOf(todo.description),
     )
   )

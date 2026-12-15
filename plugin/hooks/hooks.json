@@ -10,6 +10,17 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "TaskCreate|TaskUpdate",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "nimject hook || { code=$?; nimject hook --help >/dev/null 2>&1 || echo \"nimject: the plugin's hooks need a nimject with \\`nimject hook\\` on the PATH (found: $(nimject version 2>/dev/null || echo none)); install the nimject release of the plugin's version\" >&2; exit $code; }"
+          }
+        ]
+      }
+    ],
     "PreCompact": [
       {
         "hooks": [

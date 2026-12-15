@@ -135,3 +135,167 @@ suite "nimject hook":
     check taskFiles(repo).len == 2
     check nimject("hook", repo, input("SessionStart", repo)) ==
       ("nimject: 2 tasks in .tasks: 2 open. `nimject list` lists them.", 0)
+
+proc toolInput(
+    cwd, tool: string, input, response: JsonNode, callId = "toolu_1", session = "s1"
+): string =
+  $(
+    %*{
+      "session_id": session,
+      "hook_event_name": "PostToolUse",
+      "cwd": cwd,
+      "tool_name": tool,
+      "tool_input": input,
+      "tool_response": response,
+      "tool_use_id": callId,
+    }
+  )
+
+proc created(cwd, todoId, subject: string, callId = "toolu_1"): string =
+  toolInput(
+    cwd,
+    "TaskCreate",
+    %*{"subject": subject, "description": "Why it matters."},
+    %*{"task": {"id": todoId, "subject": subject}},
+    callId,
+  )
+
+proc updated(cwd, todoId: string, change: JsonNode): string =
+  var input = change
+  input["taskId"] = %todoId
+  toolInput(cwd, "TaskUpdate", input, %*{"success": true, "taskId": todoId})
+
+proc hookDone(repo, stdin: string): Effects =
+  ## The hook run from `repo`, the changes it queued made.
+  result = hookFrom(repo, stdin).get
+  check perform(result.written).isOk
+
+proc recordOf(repo, todoId: string): string =
+  repo / ".git" / "nimject" / "todos" / "s1" / (todoId & ".json")
+
+suite "nimject hook on PostToolUse":
+  test "a new todo becomes an open task, and nimject remembers what it wrote":
+    let repo = freshTaskRepo("capture-create")
+    let effects = hookFrom(repo, created(repo, "1", "Write the  retry\ntest")).get
+    let path = repo / ".tasks" / "m7k2q-write-the-retry-test.md"
+    let text =
+      "---\nid: m7k2q\ntitle: Write the retry test\nstatus: open\n" & "created: " &
+      TestNow & "\nupdated: " & TestNow & "\nsource: harvest\n" &
+      "origin: claude-code:toolu_1\n---\nWhy it matters.\n"
+    check effects ==
+      @[
+        writeTo(path, text),
+        createDirectory(repo / ".git" / "nimject" / "todos" / "s1"),
+        writeTo(
+          recordOf(repo, "1"),
+          $(%*{"task": ".tasks/m7k2q-write-the-retry-test.md", "written": text}) & "\n",
+        ),
+        warn("m7k2q  Write the retry test"),
+      ]
+
+  test "the same todo is not filed twice":
+    let repo = freshTaskRepo("capture-twice")
+    discard hookDone(repo, created(repo, "1", "A"))
+    check hookFrom(repo, created(repo, "1", "A")).get.len == 0
+
+  test "a todo without a subject is not filed":
+    let repo = freshTaskRepo("capture-no-subject")
+    check hookFrom(repo, created(repo, "1", " ")).get ==
+      @[warn("claude-code:toolu_1: a todo without a subject, not filed")]
+
+  test "in progress, the task is active; pending again, open":
+    let repo = freshTaskRepo("capture-status")
+    discard hookDone(repo, created(repo, "1", "A"))
+    discard hookDone(repo, updated(repo, "1", %*{"status": "in_progress"}))
+    check readFile(taskFiles(repo)[0]).contains("status: active\n")
+    discard hookDone(repo, updated(repo, "1", %*{"status": "pending"}))
+    check readFile(taskFiles(repo)[0]).contains("status: open\n")
+
+  test "a new subject or description changes the task, not its file name":
+    let repo = freshTaskRepo("capture-rename")
+    discard hookDone(repo, created(repo, "1", "A"))
+    discard hookDone(
+      repo, updated(repo, "1", %*{"subject": "B", "description": "Another reason."})
+    )
+    check taskFiles(repo) == @[repo / ".tasks" / "m7k2q-a.md"]
+    let text = readFile(taskFiles(repo)[0])
+    check "title: B\n" in text
+    check text.endsWith("---\nAnother reason.\n")
+
+  test "an update that changes nothing writes nothing":
+    let repo = freshTaskRepo("capture-no-change")
+    discard hookDone(repo, created(repo, "1", "A"))
+    check hookFrom(repo, updated(repo, "1", %*{"activeForm": "Doing A"})).get.len == 0
+
+  test "a todo completed or deleted takes its task file with it":
+    for status in ["completed", "deleted"]:
+      let repo = freshTaskRepo("capture-" & status)
+      discard hookDone(repo, created(repo, "1", "A"))
+      let path = taskFiles(repo)[0]
+      check hookDone(repo, updated(repo, "1", %*{"status": status})) ==
+        @[
+          deleteAt(path),
+          deleteAt(recordOf(repo, "1")),
+          warn("m7k2q  A: its todo is done or deleted"),
+        ]
+      check taskFiles(repo).len == 0
+      check not fileExists(recordOf(repo, "1"))
+
+  test "a task file changed by someone else is left alone from then on":
+    let repo = freshTaskRepo("capture-edited")
+    discard hookDone(repo, created(repo, "1", "A"))
+    let path = taskFiles(repo)[0]
+    writeFile(path, readFile(path) & "A note.\n")
+    check hookDone(repo, updated(repo, "1", %*{"status": "in_progress"})) ==
+      @[deleteAt(recordOf(repo, "1"))]
+    check hookFrom(repo, updated(repo, "1", %*{"status": "completed"})).get.len == 0
+    check readFile(path).endsWith("A note.\n")
+
+  test "a task file gone is not brought back":
+    let repo = freshTaskRepo("capture-gone")
+    discard hookDone(repo, created(repo, "1", "A"))
+    removeFile(taskFiles(repo)[0])
+    check hookDone(repo, updated(repo, "1", %*{"status": "in_progress"})) ==
+      @[deleteAt(recordOf(repo, "1"))]
+    check taskFiles(repo).len == 0
+
+  test "todos nimject did not file, and other tools, are not touched":
+    let repo = freshTaskRepo("capture-unknown")
+    writeTask(repo, "k7m2q", "open")
+    check hookFrom(repo, updated(repo, "1", %*{"status": "completed"})).get.len == 0
+    check hookFrom(repo, toolInput(repo, "Bash", %*{"command": "ls"}, %*{})).get.len == 0
+
+  test "nothing where there is no task directory":
+    let repo = freshRepo("capture-no-task-dir")
+    check hookFrom(repo, created(repo, "1", "A")).get.len == 0
+
+  test "harvest at the end files only what was not filed already":
+    let repo = freshTaskRepo("capture-then-harvest")
+    discard hookDone(
+      repo, created(repo, "2", "Write a test for retries", "toolu_fixture_create_2")
+    )
+    let effects = hookDone(repo, input("SessionEnd", repo, Fixture))
+    check effects.written.len == 1
+    check taskFiles(repo).len == 2
+
+  test "refusals":
+    let repo = freshTaskRepo("capture-refused")
+    let noSession = toolInput(
+      repo, "TaskCreate", %*{"subject": "A"}, %*{"task": {"id": "1"}}, session = ""
+    )
+    check hookFrom(repo, noSession).error == "hook input: no session_id"
+    let oddSession = toolInput(
+      repo, "TaskCreate", %*{"subject": "A"}, %*{"task": {"id": "1"}}, session = "../x"
+    )
+    check hookFrom(repo, oddSession).error ==
+      "hook input: session_id '../x' is not a usable name"
+
+  test "end to end: a todo is filed, worked on and done":
+    let repo = freshTaskRepo("capture-e2e")
+    check nimject("hook", repo, created(repo, "1", "A")).code == 0
+    check readFile(taskFiles(repo)[0]).contains("origin: claude-code:toolu_1\n")
+    check nimject("hook", repo, updated(repo, "1", %*{"status": "in_progress"})).code ==
+      0
+    check readFile(taskFiles(repo)[0]).contains("status: active\n")
+    check nimject("hook", repo, updated(repo, "1", %*{"status": "completed"})).code == 0
+    check taskFiles(repo).len == 0

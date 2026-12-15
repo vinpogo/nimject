@@ -60,7 +60,8 @@ the ones above it in this list.
   `getTime`, read stdin or draw random bytes themselves.
 - `src/commands/<name>.nim`: one command per module, exporting
   `cmd<Name>(ctx, …, effects)` and the `<Name>Command` the CLI lists. A new
-  command is a new module and one entry in `src/nimject.nim`.
+  command is a new module and one entry in `src/nimject.nim`. The one
+  exception, `capture.nim`, is the `PostToolUse` part of `hook`.
 - `src/cli.nim`: the command-line parser, shared with nimver. Keep nimject
   specifics out of it.
 

@@ -259,7 +259,9 @@ problems.
 
 `harvest` reads a Claude Code session transcript and files each todo of
 the session's **latest** todo list that is not completed as a new open
-task with `source: harvest`.
+task with `source: harvest`. While a session runs, the plugin's hooks keep
+the same tasks in step with its todos, one todo call at a time (§8.4);
+harvest at the end files what that missed.
 
 ### 8.1 The transcript
 
@@ -311,9 +313,46 @@ than those above, changes nothing. A todo without a subject is not filed;
 - Todos of older Claude Code versions, or of sessions run with
   `CLAUDE_CODE_ENABLE_TASKS=0`, which use the `TodoWrite` tool instead.
 - A subagent's own transcript, unless it is the one given: each transcript
-  is read on its own.
+  is read on its own. A subagent's todos are on its session's list, though,
+  and are filed while it runs (§8.4).
 - The task files Claude Code keeps outside the transcript: their layout is
   not documented, and a hook is handed the transcript, not them.
+
+### 8.4 While the session runs
+
+`hook` (§10.1) on `PostToolUse` takes one todo call from the hook's input,
+not from the transcript, which may lag: `session_id`, `tool_name`,
+`tool_input`, `tool_response` and `tool_use_id`.
+
+- `TaskCreate`: the todo, whose id is `tool_response.task.id`, is filed as
+  harvest files it, from `tool_input`: an open task with the same title,
+  body, `source` and `origin` (§8.1, §8.2). Not while a task with that
+  origin is open. A todo without a subject is not filed; `hook` says so on
+  stderr.
+- `TaskUpdate` whose `tool_response.success` is true, to a todo filed this
+  way in the same session (`tool_input.taskId`; todo ids count within a
+  session, and a subagent's todos are on its session's list): status
+  `in_progress` makes the task `active`, `pending` makes it `open` again; a
+  subject replaces the title, on one line, and the file keeps its name; a
+  description replaces the body. `updated` is the time of the run when
+  anything changed. `completed` or `deleted` deletes the task file.
+- nimject changes a task file only while it is as nimject last wrote it
+  for that todo. It keeps what it wrote, and where, in the repository's git
+  directory, never in the task directory. A file changed since, by hand or
+  by a command such as `start`, or gone, is no longer nimject's: it is left
+  alone from then on, also when its todo is completed.
+- Any other tool, a call without its todo's id, and a todo nimject did not
+  file in that session: nothing. `TodoWrite` is not read (§8.3).
+- What it files or deletes is said on stderr; nothing goes to stdout.
+
+Harvest still runs when a session compacts or ends (§10.1). Every task
+filed here carries the origin harvest would give it, so harvest does not
+file it again, and a todo whose file was deleted here was completed or
+deleted, which harvest never files.
+
+A task file can so stand for work the agent is still doing. A commit made
+meanwhile commits it, and the commit that finishes the todo deletes it,
+which closes it (§6).
 
 ## 9. Reconcile
 
@@ -377,8 +416,9 @@ It holds:
   to reconcile, and to close a task in the same commit that finishes the
   work;
 - hooks that run `nimject hook` at the start of a session (`SessionStart`),
-  before compaction (`PreCompact`) and at the end of a session
-  (`SessionEnd`). Not after every turn (`Stop`): Claude Code writes the
+  after each `TaskCreate` and `TaskUpdate` call (`PostToolUse`), before
+  compaction (`PreCompact`) and at the end of a session (`SessionEnd`).
+  Harvest does not run after every turn (`Stop`): Claude Code writes the
   transcript asynchronously, so at `Stop` it may not yet hold the turn's
   last calls, and a todo completed in that turn would be filed as
   unfinished. Where the `nimject` on the `PATH` has no `hook` command, or
@@ -388,10 +428,10 @@ It holds:
 ### 10.1 `hook`
 
 `hook` reads the input Claude Code hands a command hook, a JSON object on
-stdin, and takes `hook_event_name`, `cwd` and `transcript_path` from it;
-other keys are ignored. It works from `cwd`, not from its own working
-directory: `cwd` follows the agent into a worktree, while the hook starts in
-the directory the session started in.
+stdin, and takes `hook_event_name`, `cwd` and `transcript_path` from it,
+and on `PostToolUse` the keys §8.4 names; other keys are ignored. It works
+from `cwd`, not from its own working directory: `cwd` follows the agent into
+a worktree, while the hook starts in the directory the session started in.
 
 - Where `cwd` is not a directory in a git repository, or has no task
   directory here or above (§4), `hook` does nothing and exits `0`, so the
@@ -410,22 +450,26 @@ the directory the session started in.
   from `cwd`, with the lines saying what it filed on stderr instead of
   stdout: a `PreCompact` hook's stdout becomes instructions for the
   compaction summary.
+- `PostToolUse`: the todo call it reports is applied to the task directory
+  (§8.4).
 - Any other event, input that is not such an object, a missing
-  `hook_event_name` or `cwd`, or a missing `transcript_path` on an event
-  that harvests, is an error.
+  `hook_event_name` or `cwd`, a missing `transcript_path` on an event
+  that harvests, or a todo call without a `session_id`, or with one or a
+  todo id that is not letters, digits, `-` and `_`, is an error.
 
-### 10.2 What harvest can miss
+### 10.2 What capture and harvest can miss
 
-Checked in December 2026 against Claude Code 2.1.336 (interactive and
-`-p`) and the TypeScript Agent SDK 0.3.347, with a plugin whose hooks
-logged their input and a copy of the transcript, and against Claude Code's
-documentation. Each item says which.
+Checked in December 2026 against Claude Code 2.1.336 to 2.1.347
+(interactive and `-p`), the TypeScript Agent SDK 0.3.347 and the ACP
+adapter claude-agent-acp 0.117.1, with hooks that logged their input and a
+copy of the transcript, and against Claude Code's documentation. Each item
+says which.
 
 - **Sessions without todo tools** (documented, tested). Claude Code offers
   its task tools by default only on older models; on newer ones only with
   `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`, when a session names them in its
   allowed tools, or in background and cloud sessions. A session without
-  them leaves no todos, and the hooks harvest nothing. A plugin cannot turn
+  them leaves no todos, and the hooks file nothing. A plugin cannot turn
   them on (it has no `env`, and a `SessionStart` hook's `CLAUDE_ENV_FILE`
   reaches only the agent's shell commands); the user sets the variable, in
   their own settings or in a repository's `.claude/settings.json`. Nor can
@@ -440,15 +484,37 @@ documentation. Each item says which.
   normally, on SIGTERM and SIGHUP, when its terminal is closed, and when an
   Agent SDK session is closed or aborted, or its host process is killed.
   It does not fire when Claude Code itself is killed with SIGKILL, and
-  presumably not when it crashes. Such a session's todos are harvested once
-  it is resumed and then compacts or ends, because a resumed session
-  appends to the same transcript, which still holds the earlier calls, or
-  by running `harvest` on its transcript by hand. `SessionStart` does not
-  harvest: on a resume it is handed that transcript, but the session is
-  about to carry on with those todos; on a new session the previous
-  transcript is only another file in Claude Code's transcript directory,
-  and nothing tells a session that was killed from one still running in
-  another terminal.
+  presumably not when it crashes. The todos of such a session were filed
+  as it ran (§8.4), each as of its last call whose hook finished, so only a
+  hook cut off by the kill is lost. Harvest is the backstop for what
+  capture missed, such as todo calls made while the plugin was off: it runs
+  once the session is resumed and then compacts or ends, because a resumed
+  session appends to the same transcript, or by hand on its transcript.
+  `SessionStart` does not harvest: on a resume the session is about to
+  carry on with those todos, and on a new session nothing tells the
+  previous transcript of a session that was killed from one still running
+  in another terminal. Claude Code lists running sessions in
+  `claude agents --json`, a research preview that takes a process of its
+  own, and each transcript directory belongs to the directory a session
+  started in, so the next session rarely shares it.
+- **ACP sessions** (tested). Clients that speak the Agent Client Protocol,
+  such as Delta and Zed, run Claude Code through the claude-agent-acp
+  adapter: one adapter process for all of a client's sessions, and one
+  Claude Code process per session, which loads user plugins and the
+  project's settings, and offers the todo tools without the variable. Its
+  `SessionEnd` fires, with reason `other`, when the client closes the
+  session (`session/close`) or the adapter's stdin, when the adapter gets
+  SIGTERM or SIGKILL, and when the session's own process gets SIGTERM; not
+  when that process gets SIGKILL, the case left to harvest.
+  `PreCompact` fires on `/compact`; the adapter also compacts an idle
+  session above a size of its own, which was not tested.
+- **Delta threads** (tested with Delta's CLI, not by hand). Archiving a
+  thread ends its session, and its `SessionEnd` hook starts, but Delta
+  takes the thread's worktree away about 60 ms later, before the harvest
+  can write: a harvest at the end of a Delta thread files nothing. Tasks
+  filed while the session ran (§8.4) are in the worktree by then, like any
+  other change of the thread. What quitting Delta does to its sessions was
+  not tested.
 - **Agent SDK sessions** (tested for TypeScript, documented for Python).
   TypeScript SDK sessions fire `SessionStart`, `PreCompact` and
   `SessionEnd` and run the hooks of a plugin loaded through the SDK's
