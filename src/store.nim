@@ -43,15 +43,6 @@ proc findTaskDir*(start: string): Result[string, string] =
     return err("no task directory here or above; run `nimject init` to create one")
   ok(maybeTaskDir.get)
 
-proc taskDirOf*(start: string): Result[Option[string], string] =
-  ## The task directory the commands run from `start` would work on; none
-  ## when `start` is not a directory in a git repository, or has no task
-  ## directory here or above.
-  let maybeRoot = ?repoRootOf(start)
-  if maybeRoot.isNone:
-    return ok(none(string))
-  ok(nearestTaskDir(?realPath(start), maybeRoot.get))
-
 proc visibleFiles(taskDir: string): Result[seq[string], string] =
   ## The regular files of the task directory, dotfiles left out, by name.
   ok((?filesIn(taskDir)).filterIt(not extractFilename(it).startsWith(".")).sorted)

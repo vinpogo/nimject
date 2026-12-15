@@ -53,6 +53,23 @@ suite "nimject hook":
         )
       ]
 
+  test "SessionStart looks up the repository root once":
+    let repo = freshTaskRepo("hook-start-once")
+    let shims = freshDir("hook-start-once-shims")
+    let calls = shims / "calls"
+    writeFile(
+      shims / "git",
+      "#!/bin/sh\necho \"$*\" >> " & quoteShell(calls) & "\nexec " &
+        quoteShell(findExe("git")) & " \"$@\"\n",
+    )
+    setFilePermissions(shims / "git", {fpUserRead, fpUserWrite, fpUserExec})
+    let path = getEnv("PATH")
+    putEnv("PATH", shims & PathSep & path)
+    defer:
+      putEnv("PATH", path)
+    check nimject("hook", repo, input("SessionStart", repo)).code == 0
+    check readFile(calls).splitLines.countIt("--show-toplevel" in it) == 1
+
   test "the task directory is found from the hook's cwd, not the working directory":
     let repo = freshTaskRepo("hook-cwd")
     createDir(repo / "src")

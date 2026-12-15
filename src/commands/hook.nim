@@ -9,6 +9,7 @@ import ../context
 import ../effects
 import ../gitutils
 import ../store
+import ../sysio
 import ../core/task
 import ./harvest
 
@@ -73,12 +74,15 @@ proc cmdHook*(ctx: Context, effects: var Effects): Result[void, string] =
   let input = ?parseHookInput(?ctx.readStdin()).mapErr(e => "hook input: " & e)
   if input.event != StartEvent and input.event notin HarvestEvents:
     return err("hook: nothing to do on " & input.event)
-  let maybeTaskDir = ?taskDirOf(input.cwd)
+  let maybeRoot = ?repoRootOf(input.cwd)
+  if maybeRoot.isNone:
+    return ok()
+  let maybeTaskDir = nearestTaskDir(?realPath(input.cwd), maybeRoot.get)
   if maybeTaskDir.isNone:
     return ok()
   let taskDir = maybeTaskDir.get
   if input.event == StartEvent:
-    let shownDir = relativePath(taskDir, ?findRepoRoot(input.cwd))
+    let shownDir = relativePath(taskDir, maybeRoot.get)
     effects.add(say(summary(?entries(taskDir), shownDir)))
     return ok()
   if input.transcript.isNone:
