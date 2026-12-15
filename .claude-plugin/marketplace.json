@@ -1,0 +1,15 @@
+{
+  "name": "nimject",
+  "description": "nimject's Claude Code plugin, from the nimject repository",
+  "owner": {
+    "name": "vingy",
+    "url": "https://github.com/vinpogo"
+  },
+  "plugins": [
+    {
+      "name": "nimject",
+      "source": "./plugin",
+      "description": "Agents keep their open work in .tasks/ with nimject, without being reminded"
+    }
+  ]
+}

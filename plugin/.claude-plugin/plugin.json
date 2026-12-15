@@ -1,0 +1,12 @@
+{
+  "name": "nimject",
+  "description": "Agents keep their open work in .tasks/ with nimject, without being reminded: a skill for filing, reconciling and closing tasks, and hooks that report the open tasks and harvest unfinished todos",
+  "author": {
+    "name": "vingy",
+    "url": "https://github.com/vinpogo"
+  },
+  "homepage": "https://github.com/vinpogo/nimject",
+  "repository": "https://github.com/vinpogo/nimject",
+  "license": "GPL-3.0-or-later",
+  "keywords": ["tasks", "todo", "markdown", "git"]
+}

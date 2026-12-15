@@ -64,6 +64,11 @@ the ones above it in this list.
 - `src/cli.nim`: the command-line parser, shared with nimver. Keep nimject
   specifics out of it.
 
+Outside `src/`, `plugin/` is the Claude Code plugin (design-doc §10) and
+`.claude-plugin/marketplace.json` the marketplace that lists it. Its hooks
+run `nimject hook`; `tests/test_plugin.nim` checks the plugin against the
+binary, and `claude plugin validate plugin` checks it against Claude Code.
+
 ## Every command is a pipeline
 
 - A command reads what it needs and returns a nim-results

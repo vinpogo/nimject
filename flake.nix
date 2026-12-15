@@ -54,6 +54,9 @@
           (lib.fileset.fileFilter (file: file.hasExt "nim") ./src)
           (lib.fileset.fileFilter (file: file.hasExt "nim") ./tests)
           ./tests/fixtures
+          # tests/test_plugin.nim checks the Claude Code plugin against the binary.
+          ./plugin
+          ./.claude-plugin
         ];
       };
 

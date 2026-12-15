@@ -15,9 +15,8 @@ built for two things:
 - **Reconcile**: gather the commits that may have solved an open task as a
   side effect of other work, so an agent can judge it. Working now.
 - **Capture**: file a session's unfinished todos from its Claude Code
-  transcript, without the agent having to remember them. `harvest` works
-  now; the Claude Code plugin that runs it when a session ends isn't built
-  yet (task `kjn2v`).
+  transcript, without the agent having to remember them. The Claude Code
+  plugin runs `harvest` when a session ends or is compacted.
 
 nimject decides nothing that needs judgment: it stores, lists, checks and
 collects evidence, and the agent judges. It makes no network calls, needs
@@ -95,6 +94,7 @@ stdout). `nimject help` and `nimject <command> --help` list the rest.
 | `lint [--fix]` | check every file in `.tasks/`; `--fix` rewrites tasks in canonical form |
 | `harvest --transcript <path>` | file a Claude Code session's unfinished todos as open tasks, each once |
 | `reconcile` | for every task, the commits since it was created that touch its `related` paths |
+| `hook` | what the Claude Code plugin's hooks run; reads the hook's input on stdin |
 
 A session in a fresh repository:
 
@@ -161,10 +161,39 @@ with `1`.
 
 ## Using it with Claude Code
 
-The plugin that does this by itself (a skill, plus hooks that run
-`harvest` when a session ends) isn't built yet. Until then, run `nimject
-harvest --transcript <path>` on a session's transcript (Claude Code keeps
-them in `~/.claude/projects/`), and tell the agent in the repository's
+This repository is a Claude Code plugin marketplace. Install the plugin
+once, with `nimject` on your `PATH`:
+
+```sh
+claude plugin marketplace add vinpogo/nimject
+claude plugin install nimject@nimject
+```
+
+It stays quiet in repositories without `.tasks/`. In one with it:
+
+- **A skill**, `/nimject:tasks`, teaches the agent to pick tasks, file work
+  it doesn't do now, reconcile, and close a task in the commit that
+  finishes it. Claude loads it by itself in a repository with tasks.
+- **At session start** the agent is told how many tasks there are, e.g.
+  ``nimject: 3 tasks in .tasks: 2 open, 1 active. `nimject list` lists
+  them.``
+- **When a session ends or is compacted**, `harvest` files the session's
+  unfinished todos as tasks.
+
+Harvest needs Claude Code's todo tools, which it offers by default only on
+older models. On current models turn them on, for example in
+`~/.claude/settings.json`:
+
+```json
+{ "env": { "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1" } }
+```
+
+A session killed outright (SIGKILL, a crash) is not harvested until it is
+resumed and ends again; run `nimject harvest --transcript <path>` on its
+transcript in `~/.claude/projects/` to file its todos by hand.
+[design-doc.md §10](./design-doc.md#10-agent-integration) has the details.
+
+For other agents, or without the plugin, tell the agent in the repository's
 `CLAUDE.md` or `AGENTS.md`:
 
 ```markdown

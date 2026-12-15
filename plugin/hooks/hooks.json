@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "nimject hook" }] }
+    ],
+    "PreCompact": [
+      { "hooks": [{ "type": "command", "command": "nimject hook" }] }
+    ],
+    "SessionEnd": [
+      { "hooks": [{ "type": "command", "command": "nimject hook" }] }
+    ]
+  }
+}

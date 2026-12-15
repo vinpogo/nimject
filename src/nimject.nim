@@ -3,7 +3,7 @@ import ./cli
 import ./effects
 import ./gitutils
 import ./sysio
-import ./commands/[add, harvest, init, lifecycle, lint, list, reconcile, show]
+import ./commands/[add, harvest, hook, init, lifecycle, lint, list, reconcile, show]
 
 const
   NimblePkgVersion {.strdefine.} = "unknown"
@@ -19,7 +19,7 @@ const
     commands = @[
       InitCommand, AddCommand, ListCommand, ShowCommand, StartCommand, SuspectCommand,
       ReopenCommand, DoneCommand, DropCommand, LintCommand, HarvestCommand,
-      ReconcileCommand,
+      ReconcileCommand, HookCommand,
     ],
     flags = @[DryRunFlag],
   )

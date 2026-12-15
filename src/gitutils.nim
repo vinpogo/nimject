@@ -31,12 +31,20 @@ proc runGit*(args: seq[string]): Result[string, string] =
     return err(failed(args, ran.errorOutput))
   ok(ran.output)
 
-proc findRepoRoot*(start: string): Result[string, string] =
-  ## The root of the git repository `start` is in.
+proc repoRootOf*(start: string): Result[Option[string], string] =
+  ## The root of the git repository `start` is in; none when it is in none,
+  ## or is not a directory.
   let ran = ?runCommand("git", @["-C", start, "rev-parse", "--show-toplevel"])
   if ran.exitCode != 0:
+    return ok(none(string))
+  ok(some(?realPath(ran.output.strip())))
+
+proc findRepoRoot*(start: string): Result[string, string] =
+  ## The root of the git repository `start` is in.
+  let maybeRoot = ?repoRootOf(start)
+  if maybeRoot.isNone:
     return err("not inside a git repository: " & start)
-  realPath(ran.output.strip())
+  ok(maybeRoot.get)
 
 proc commitHash*(repoRoot, revision: string): Result[string, string] =
   ## The full hash of the commit `revision` names in the repository.
