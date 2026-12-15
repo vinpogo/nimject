@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.2] - 2026-12-15
+
+### Commits
+- fix: show init's path relative to the repository root
+- fix: never give a new task the id of a closed one
+- feat: ship a Claude Code plugin with a tasks skill and hooks
+- docs: install from npm, nix or the releases now that v0.0.1 is out
+
 ## [0.0.1] - 2026-12-15
 
 ### Commits
