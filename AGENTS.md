@@ -50,6 +50,9 @@ the ones above it in this list.
   (`entries`, `resolve` by id or prefix, `taskFiles`, `problems`), and the
   effects that change it (`save`, `remove`, `newTaskFile`). A task saved
   again keeps the file it was read from.
+- `src/history.nim`: closed tasks, from git history (`resolveClosed`: the
+  latest deletion of a task file whose id starts with a prefix, and the file
+  as it was before it).
 - `src/context.nim`: what a command takes from the world: working
   directory, the time of the run, randomness, stdin. Commands never call
   `getTime`, read stdin or draw random bytes themselves.

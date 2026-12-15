@@ -142,3 +142,33 @@ proc commitsTouching*(
       )
     )
   )
+
+proc commitsDeleting*(
+    repoRoot: string, pathspecs: seq[string]
+): Result[seq[Commit], string] =
+  ## The commits HEAD contains, merges left out, that delete a file
+  ## `pathspecs` match, newest first, each with the matching files it deleted.
+  ok(
+    parseLog(
+      ?runGit(
+        @[
+          "-C",
+          repoRoot,
+          "log",
+          "--no-merges",
+          "--no-renames",
+          "--diff-filter=D",
+          "--numstat",
+          "-z",
+          "--format=" & LogFormat,
+          "HEAD",
+          "--",
+        ] & pathspecs
+      )
+    )
+  )
+
+proc fileBefore*(repoRoot, hash, path: string): Result[string, string] =
+  ## The file at `path`, relative to the repository root, byte for byte as it
+  ## was in the first parent of commit `hash`.
+  runGit(@["-C", repoRoot, "cat-file", "blob", hash & "^:" & path])

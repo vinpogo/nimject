@@ -211,10 +211,21 @@ tasks with that status, or with any of several separated by commas
 as one is reported on stderr and left out; the others are still listed.
 With nothing to list it says so.
 
-`show` prints the task's file byte for byte, as it is on disk.
+`show` prints the task's file byte for byte, as it is on disk. When no open
+task's id starts with the id or prefix given, `show` looks for a closed task
+in git history instead: the latest commit HEAD contains, merges left out,
+that deleted a file named like a task with such an id (a rename counts as
+deleting the old name). It prints that file byte for byte as it was before
+the commit, and on stderr one line `<id>: closed in <short hash> on <date>:
+<subject>`, the commit's date in UTC. Open tasks come first: a prefix that
+matches an open task never reaches history. Among closed tasks a prefix must
+be unique too; an id closed more than once shows its latest closing.
 
 With `--json`, `list` prints an array of tasks and `show` one task, each
-with `path` added: its file, relative to the root of the repository.
+with `path` added: its file, relative to the root of the repository (for a
+closed task, the file it had). `show`'s object also has `closed`: `null` for
+an open task, and for a closed one `{"commit", "date", "subject"}` with the
+closing commit's full hash.
 
 `start`, `suspect` and `reopen` write the task back to the file it was
 read from, in canonical form, and print `<id>: <from> → <to>`. `suspect`
