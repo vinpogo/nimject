@@ -13,6 +13,7 @@ import ./sysio
 type
   EffectKind* = enum
     ekSay ## a line on stdout
+    ekPrint ## text on stdout, exactly as given
     ekWarn ## a line on stderr
     ekWrite ## a file written whole, atomically
     ekCreateDirectory
@@ -21,12 +22,16 @@ type
   Effect* = object
     kind*: EffectKind
     path*: string ## What a write, a directory or a delete is about.
-    text*: string ## The line said, or the contents written.
+    text*: string ## What is said or printed, or the contents written.
 
   Effects* = seq[Effect]
 
 func say*(line: string): Effect =
   Effect(kind: ekSay, text: line)
+
+func print*(text: string): Effect =
+  ## No newline added: a file printed comes out byte for byte.
+  Effect(kind: ekPrint, text: text)
 
 func warn*(line: string): Effect =
   Effect(kind: ekWarn, text: line)
@@ -48,6 +53,8 @@ func describe*(effect: Effect): string =
   case effect.kind
   of ekSay:
     "say: " & effect.text
+  of ekPrint:
+    "print: " & effect.text
   of ekWarn:
     "warn: " & effect.text
   of ekWrite:
@@ -78,6 +85,8 @@ proc perform*(effect: Effect): Result[void, string] =
   of ekSay:
     echo effect.text
     ok()
+  of ekPrint:
+    writeOutput(effect.text)
   of ekWarn:
     writeError(effect.text)
     ok()

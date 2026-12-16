@@ -105,6 +105,14 @@ proc realPath*(path: string): Result[string, string] =
 proc cliArgs*(): seq[string] =
   commandLineParams()
 
+proc writeFlushed(text: string) =
+  stdout.write(text)
+  stdout.flushFile()
+
+proc writeOutput*(text: string): Result[void, string] =
+  ## `text` on stdout as it is: no newline added.
+  catch(writeFlushed(text)).mapErr(e => e.msg)
+
 proc writeError*(message: string) =
   stderr.writeLine(message)
 

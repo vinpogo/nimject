@@ -19,11 +19,6 @@ proc closedJson(closed: ClosedTask): JsonNode =
     "subject": closed.closing.subject,
   }
 
-proc fileText(raw: string): string =
-  ## A file as one `say`: its last newline is the one `say` adds back.
-  result = raw
-  result.removeSuffix('\n')
-
 proc showOpen(
     file: TaskFile, repoRoot: string, json: bool, effects: var Effects
 ): Result[void, string] =
@@ -32,7 +27,7 @@ proc showOpen(
     shown["closed"] = newJNull()
     effects.add(say($shown))
   else:
-    effects.add(say(fileText(?readFileContents(file.path))))
+    effects.add(print(?readFileContents(file.path)))
   ok()
 
 proc showClosed(
@@ -43,7 +38,7 @@ proc showClosed(
     shown["closed"] = closedJson(closed)
     effects.add(say($shown))
   else:
-    effects.add(say(fileText(closed.raw)))
+    effects.add(print(closed.raw))
     effects.add(
       warn(
         closed.file.task.id & ": closed in " & closed.closing.shortHash & " on " &

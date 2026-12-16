@@ -8,7 +8,7 @@
 ## queues; only a few end-to-end tests run the `nimject` binary at the project
 ## root, which `just test` builds first.
 
-import std/[exitprocs, os, osproc, strutils, tempfiles]
+import std/[exitprocs, os, osproc, streams, strutils, tempfiles]
 import results
 import context
 import effects
@@ -114,6 +114,14 @@ proc nimject*(
     input = input,
   )
   (output.strip(leading = false), code)
+
+proc nimjectStdout*(arguments: seq[string], dir: string): string =
+  ## `nimject <arguments>` run in `dir`: its stdout exactly as written, stderr
+  ## left out.
+  let process = startProcess(ProjectRoot / "nimject", dir, arguments, options = {})
+  result = process.outputStream.readAll()
+  discard process.waitForExit()
+  process.close()
 
 proc taskFiles*(repo: string): seq[string] =
   ## The files of the repository's task directory, dotfiles left out.

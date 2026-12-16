@@ -14,8 +14,15 @@ suite "nimject show":
     let repo = freshTaskRepo("show-prefix")
     let raw = taskText("done_when: [ edited, by hand ]\n", "## Why\nBecause.\n")
     writeFile(repo / ".tasks" / "k7m2q-t.md", raw)
-    check showIn(repo, "k7").get == @[say(raw.strip(leading = false, chars = {'\n'}))]
+    check showIn(repo, "k7").get == @[print(raw)]
     check showIn(repo, "k7m2q").get == showIn(repo, "k7").get
+
+  test "the file byte for byte, however many newlines it ends with":
+    let repo = freshTaskRepo("show-newlines")
+    for body in ["b", "b\n", "b\n\n\n"]:
+      let raw = taskText(body = body)
+      writeFile(repo / ".tasks" / "k7m2q-t.md", raw)
+      check showIn(repo, "k7m2q").get == @[print(raw)]
 
   test "as JSON, with its path from the repository root":
     let repo = freshTaskRepo("show-json")
@@ -54,6 +61,15 @@ suite "nimject show, end to end":
     check shown.code == 0
     check shown.output & "\n" == readFile(taskFiles(repo)[0])
 
+  test "a file ending in several newlines, or none, comes back byte for byte":
+    let repo = freshTaskRepo("show-e2e-newlines")
+    for body in ["b", "b\n\n\n"]:
+      writeFile(repo / ".tasks" / "k7m2q-t.md", taskText(body = body))
+      check nimjectStdout(@["show", "k7m2q"], repo) == taskText(body = body)
+      check nimjectStdout(@["--dry-run", "show", "k7m2q"], repo) == taskText(
+        body = body
+      )
+
   test "an unknown id exits 1 with the reason":
     check nimject("show zz", freshTaskRepo("show-e2e-unknown")) ==
       ("nimject: no task with an id starting 'zz', open or closed", 1)
@@ -77,7 +93,7 @@ suite "nimject show, closed tasks":
     let closing = commitAt(repo, "2026-12-14T13:00:00Z", "fix: close k7m2q", NoFiles)
     check showIn(repo, "k7m").get ==
       @[
-        say(taskText(body = "## Why\nKept.")),
+        print(taskText(body = "## Why\nKept.\n")),
         warn(
           "k7m2q: closed in " & closing[0 ..< 7] &
             " on 2026-12-14T13:00:00Z: fix: close k7m2q"
@@ -120,8 +136,22 @@ suite "nimject show, closed tasks":
     removeFile(repo / ".tasks" / "k7m2q-t.md")
     discard commitAt(repo, "2026-12-14T15:00:00Z", "fix: close k7m2q again", NoFiles)
     let effects = showIn(repo, "k7m2q").get
-    check effects[0].text.endsWith("Second life.")
+    check effects[0].text.endsWith("Second life.\n")
     check effects[1].text.endsWith("fix: close k7m2q again")
+
+  test "the file as it was, however many newlines it ended with":
+    for (name, body) in [("none", "b"), ("several", "b\n\n\n")]:
+      let repo = freshTaskRepo("show-closed-newlines-" & name)
+      discard commitAt(
+        repo,
+        "2026-12-14T12:00:00Z",
+        "feat: file k7m2q",
+        {".tasks/k7m2q-t.md": taskText(body = body)},
+      )
+      removeFile(repo / ".tasks" / "k7m2q-t.md")
+      discard commitAt(repo, "2026-12-14T13:00:00Z", "fix: close k7m2q", NoFiles)
+      check showIn(repo, "k7m2q").get[0] == print(taskText(body = body))
+      check nimjectStdout(@["show", "k7m2q"], repo) == taskText(body = body)
 
   test "a prefix that several closed tasks share":
     let repo = closedRepo("show-closed-ambiguous")
@@ -179,5 +209,5 @@ suite "nimject show, closed tasks end to end":
     discard commitAt(repo, "2026-12-14T13:00:00Z", "fix: close it", NoFiles)
     let shown = nimject("show " & id[0 ..< 3], repo)
     check shown.code == 0
-    check shown.output.startsWith(raw.strip(leading = false))
+    check shown.output.startsWith(raw)
     check shown.output.endsWith("on 2026-12-14T13:00:00Z: fix: close it")

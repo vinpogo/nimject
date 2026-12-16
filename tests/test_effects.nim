@@ -6,10 +6,12 @@ import support
 suite "effects":
   test "say what they would do":
     check describe(say("hi")) == "say: hi"
+    check describe(print("as is\n\n")) == "print: as is\n\n"
     check describe(writeTo("/r/a.md", "12345")) == "write /r/a.md (5 bytes)"
     check describe(createDirectory("/r/.tasks")) == "create directory /r/.tasks"
     check describe(deleteAt("/r/a.md")) == "delete /r/a.md"
     check not say("hi").changesFiles
+    check not print("hi").changesFiles
     check deleteAt("/r/a.md").changesFiles
 
   test "are performed in order":
@@ -67,3 +69,4 @@ suite "a dry run":
 
   test "of a command that only reads still says so":
     check @[say("listed")].dryRun("/r") == @[say("listed"), warn(DryRunNotice)]
+    check @[print("shown")].dryRun("/r") == @[print("shown"), warn(DryRunNotice)]
