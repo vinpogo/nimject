@@ -344,7 +344,8 @@ not from the transcript, which may lag: `session_id`, `tool_name`,
   `in_progress` makes the task `active`, `pending` makes it `open` again; a
   subject replaces the title, on one line, and the file keeps its name; a
   description replaces the body. `updated` is the time of the run when
-  anything changed. `completed` or `deleted` deletes the task file.
+  anything changed. `completed` or `deleted` deletes the task file. An
+  update with any other status changes nothing (§8.1).
 - nimject changes a task file only while it is as nimject last wrote it
   for that todo. It keeps what it wrote, and where, in the repository's git
   directory, never in the task directory. A file changed since, by hand or

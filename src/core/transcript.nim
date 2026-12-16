@@ -158,6 +158,12 @@ func todoStatus(text: string): Option[TodoStatus] =
       return some(status)
   none(TodoStatus)
 
+func knownStatus(maybeStatus: Option[string]): bool =
+  ## Whether a `TaskUpdate` may take effect: one with a status other than a
+  ## todo's or `deleted` changes nothing (§8.1).
+  maybeStatus.isNone or maybeStatus.get == "deleted" or
+    todoStatus(maybeStatus.get).isSome
+
 proc latestTodos*(transcript: string): seq[Todo] =
   ## The todo list replaying every call that took effect leaves, in the order
   ## the todos were created.
@@ -184,10 +190,12 @@ proc latestTodos*(transcript: string): seq[Todo] =
         continue
       let todoId = maybeTodoId.get
       let maybeStatus = textField(call.input, "status")
+      if not knownStatus(maybeStatus):
+        continue
       if maybeStatus == some("deleted"):
         todos.del(todoId)
         continue
-      if maybeStatus.isSome and todoStatus(maybeStatus.get).isSome:
+      if maybeStatus.isSome:
         todos[todoId].status = todoStatus(maybeStatus.get).get
       let maybeSubject = textField(call.input, "subject")
       if maybeSubject.isSome:
@@ -235,7 +243,9 @@ func todoCallOf*(input: JsonNode): Result[Option[TodoCall], string] =
       )
     )
   let maybeTodoId = idText(toolInput{"taskId"})
-  if maybeTodoId.isNone or not response{"success"}.getBool:
+  let maybeStatus = textField(toolInput, "status")
+  if maybeTodoId.isNone or not response{"success"}.getBool or
+      not knownStatus(maybeStatus):
     return ok(none(TodoCall))
   ok(
     some(
@@ -243,7 +253,7 @@ func todoCallOf*(input: JsonNode): Result[Option[TodoCall], string] =
         kind: tcUpdate,
         sessionId: sessionId,
         todoId: maybeTodoId.get,
-        maybeStatus: textField(toolInput, "status"),
+        maybeStatus: maybeStatus,
         maybeSubject: textField(toolInput, "subject"),
         maybeDescription: textField(toolInput, "description"),
       )

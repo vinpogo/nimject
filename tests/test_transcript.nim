@@ -97,10 +97,14 @@ suite "the latest todo list":
       created("c1", "1"),
       update("u1", """{"taskId": "2", "status": "completed"}"""),
       answer("u1", "ok"),
-      update("u2", """{"taskId": "1", "status": "blocked"}"""),
+      update(
+        "u2",
+        """{"taskId": "1", "status": "blocked", "subject": "B", "description": "d"}""",
+      ),
       answer("u2", "ok"),
     ].join("\n")
-    check latestTodos(transcript).mapIt(it.status) == @[tdPending]
+    check latestTodos(transcript) ==
+      @[Todo(callId: "c1", subject: "A", description: "", status: tdPending)]
 
   test "a call recorded again counts once, where it first appeared":
     let transcript = [
@@ -186,6 +190,10 @@ suite "the todo call a PostToolUse hook is handed":
     check todoCallOf(hookInput("TodoWrite", %*{"todos": []}, %*{})).get.isNone
     check todoCallOf(hookInput("TaskUpdate", %*{"taskId": "2"}, %*{"success": false})).get.isNone
     check todoCallOf(hookInput("TaskCreate", %*{"subject": "a"}, %*{})).get.isNone
+
+  test "nothing for a TaskUpdate with a status a todo does not have":
+    let input = %*{"taskId": "2", "status": "blocked", "subject": "B"}
+    check todoCallOf(hookInput("TaskUpdate", input, %*{"success": true})).get.isNone
 
   test "a todo call without a session is refused":
     check todoCallOf(
