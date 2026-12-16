@@ -271,13 +271,13 @@ func titleOf*(subject: string): string =
   subject.splitWhitespace.join(" ")
 
 func bodyOf*(description: string): string =
-  ## A todo's description as a task body.
-  let text =
-    description.strip(leading = false).strip(trailing = false, chars = Newlines)
-  if text.len > 0:
-    text & "\n"
-  else:
-    ""
+  ## A todo's description as a task body: from its first line that is not
+  ## blank, indentation kept, without trailing whitespace.
+  let firstVisible = description.find(AllChars - Whitespace)
+  if firstVisible < 0:
+    return ""
+  let lineStart = description.rfind(Newlines, last = firstVisible) + 1
+  description[lineStart ..^ 1].strip(leading = false) & "\n"
 
 func draftOf*(todo: Todo): Option[Draft] =
   ## The task harvest files for a todo: its subject on one line as the title,

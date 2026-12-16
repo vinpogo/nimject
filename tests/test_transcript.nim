@@ -140,7 +140,12 @@ suite "the task a todo becomes":
         body: "Body\n  indented\n",
       )
 
+  test "the body starts at the first line that is not blank, indented as it is":
+    check bodyOf("  \nDetails") == "Details\n"
+    check bodyOf(" \t\r\n\n    indented\n  more  \n") == "    indented\n  more\n"
+
   test "no description, no body":
+    check bodyOf(" \n\t\n") == ""
     check draftOf(Todo(callId: "c1", subject: "A")).get.body == ""
 
   test "no subject, no task":
