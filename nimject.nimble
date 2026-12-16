@@ -1,6 +1,6 @@
 # Package
 
-version       = "0.0.5"
+version       = "0.0.6"
 author        = "vingy"
 description   = "Tasks for coding agents, kept as Markdown files in the repository"
 license       = "GPL-3.0-or-later"

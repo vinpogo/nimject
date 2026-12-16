@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.0.6] - 2026-12-16
+
+### Commits
+- test: keep the plugin checks independent of the caller's environment
+- fix(harvest): never file again a todo whose task was closed and not committed
+- fix(hook): drop capture records and filed marks no longer needed at session start
+- test: give each suite run a test directory of its own
+- docs: list lifecycle.nim among the core modules in AGENTS.md
+- fix(cli): take every word after -- as an argument
+- fix(show): print a task file byte for byte, whatever newlines it ends with
+- fix(ids): cut an overlong first word in the slug instead of falling back to task
+- fix(taskformat): read an empty list or empty quoted string as an absent optional key
+- fix(taskformat): quote every value a YAML reader could take for something other than text
+- fix(harvest): ignore a whole TaskUpdate whose status is unknown
+- fix(harvest): drop leading whitespace-only lines from a body
+
 ## [0.0.5] - 2026-12-16
 
 ### Commits
