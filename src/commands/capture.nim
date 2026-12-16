@@ -15,6 +15,7 @@ import ../history
 import ../store
 import ../sysio
 import ../core/[ids, task, taskformat, transcript]
+import ./harvest
 
 type
   Record = object ## What nimject last wrote for a todo, and where.
@@ -31,12 +32,12 @@ const RecordDir = "nimject" / "todos"
 func usableName(text: string): bool =
   text.len > 0 and text.allIt(it in {'a' .. 'z', 'A' .. 'Z', '0' .. '9', '-', '_'})
 
-proc recordPath(repoRoot: string, call: TodoCall): Result[string, string] =
+func recordPath(gitDir: string, call: TodoCall): Result[string, string] =
   if not call.sessionId.usableName:
     return err("hook input: session_id '" & call.sessionId & "' is not a usable name")
   if not call.todoId.usableName:
     return err("hook input: todo id '" & call.todoId & "' is not a usable name")
-  ok((?gitDirOf(repoRoot)) / RecordDir / call.sessionId / (call.todoId & ".json"))
+  ok(gitDir / RecordDir / call.sessionId / (call.todoId & ".json"))
 
 proc readRecord(path: string): Result[Option[Record], string] =
   if not pathExists(path):
@@ -85,7 +86,7 @@ func changed(task: Task, call: TodoCall, now: string): (Change, Task) =
 
 proc captureCreate(
     ctx: Context,
-    repoRoot, taskDir, record: string,
+    repoRoot, taskDir, gitDir, record: string,
     call: TodoCall,
     effects: var Effects,
 ): Result[void, string] =
@@ -99,6 +100,7 @@ proc captureCreate(
   let id = ?freshId(?idsInUse(repoRoot, taskDir), ctx.randomBytes)
   let file = newTaskFile(taskDir, newTask(maybeDraft.get, id, ctx.now))
   effects.add(remember(record, repoRoot, file))
+  effects.add(markFiled(filedDirIn(gitDir), call.todo.origin))
   effects.add(warn(id & "  " & file.task.title))
   ok()
 
@@ -132,9 +134,10 @@ proc captureTodo*(
 ): Result[void, string] =
   ## Files the todo a `TaskCreate` call adds, or applies a `TaskUpdate` call to
   ## the task filed for its todo.
-  let record = ?recordPath(repoRoot, call)
+  let gitDir = ?gitDirOf(repoRoot)
+  let record = ?recordPath(gitDir, call)
   case call.kind
   of tcCreate:
-    captureCreate(ctx, repoRoot, taskDir, record, call, effects)
+    captureCreate(ctx, repoRoot, taskDir, gitDir, record, call, effects)
   of tcUpdate:
     captureUpdate(ctx, repoRoot, record, call, effects)

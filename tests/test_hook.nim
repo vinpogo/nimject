@@ -110,9 +110,16 @@ suite "nimject hook":
       let repo = freshTaskRepo("hook-harvest-" & event)
       let elsewhere = freshDir("hook-harvest-elsewhere")
       let effects = hookFrom(elsewhere, input(event, repo, Fixture)).get
-      check effects.mapIt(it.kind) == @[ekWrite, ekWarn, ekWrite, ekWarn]
-      check effects[0].path == repo / ".tasks" / "m7k2q-write-a-test-for-retries.md"
-      check effects[1] == warn("m7k2q  Write a test for retries")
+      check effects.filterIt(it.kind in {ekSay, ekWarn}) ==
+        @[
+          warn("m7k2q  Write a test for retries"),
+          warn("00001  Benchmark the retry loop under load"),
+        ]
+      check effects.tasksWritten.mapIt(it.path) ==
+        @[
+          repo / ".tasks" / "m7k2q-write-a-test-for-retries.md",
+          repo / ".tasks" / "00001-benchmark-the-retry-loop-under-load.md",
+        ]
 
   test "refusals":
     let repo = freshTaskRepo("hook-refused")
@@ -190,6 +197,8 @@ suite "nimject hook on PostToolUse":
           recordOf(repo, "1"),
           $(%*{"task": ".tasks/m7k2q-write-the-retry-test.md", "written": text}) & "\n",
         ),
+        createDirectory(repo / ".git" / "nimject" / "filed"),
+        writeTo(repo / ".git" / "nimject" / "filed" / "claude-code%3Atoolu_1", ""),
         warn("m7k2q  Write the retry test"),
       ]
 
@@ -275,8 +284,18 @@ suite "nimject hook on PostToolUse":
       repo, created(repo, "2", "Write a test for retries", "toolu_fixture_create_2")
     )
     let effects = hookDone(repo, input("SessionEnd", repo, Fixture))
-    check effects.written.len == 1
+    check effects.tasksWritten.len == 1
     check taskFiles(repo).len == 2
+
+  test "nor what was filed and closed since, committed or not":
+    let repo = freshTaskRepo("capture-closed-then-harvest")
+    discard hookDone(
+      repo, created(repo, "2", "Write a test for retries", "toolu_fixture_create_2")
+    )
+    removeFile(taskFiles(repo)[0])
+    let effects = hookDone(repo, input("SessionEnd", repo, Fixture))
+    check effects.tasksWritten.mapIt(it.path) ==
+      @[repo / ".tasks" / "m7k2q-benchmark-the-retry-loop-under-load.md"]
 
   test "refusals":
     let repo = freshTaskRepo("capture-refused")

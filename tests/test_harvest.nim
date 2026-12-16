@@ -14,21 +14,31 @@ proc harvestIn(dir: string, transcript = some(Fixture)): Result[Effects, string]
   ?cmdHarvest(testContext(dir, draws = TwoIds), transcript, effects)
   ok(effects)
 
-proc perform(effects: Effects) =
-  for effect in effects.written:
-    writeFile(effect.path, effect.text)
+proc apply(effects: Effects) =
+  check perform(effects).isOk
+
+proc filed(repo: string): string =
+  repo / ".git" / "nimject" / "filed"
 
 suite "nimject harvest":
   test "every unfinished todo of the latest list becomes an open task":
     let repo = freshTaskRepo("harvest-fixture")
     let effects = harvestIn(repo).get
-    check effects.mapIt(it.kind) == @[ekWrite, ekSay, ekWrite, ekSay]
-    check effects[0].path == repo / ".tasks" / "m7k2q-write-a-test-for-retries.md"
-    check effects[1] == say("m7k2q  Write a test for retries")
-    check effects[2].path ==
+    check effects.mapIt(it.kind) ==
+      @[ekCreateDirectory, ekWrite, ekWrite, ekSay, ekWrite, ekWrite, ekSay]
+    check effects[0] == createDirectory(filed(repo))
+    check effects[1].path == repo / ".tasks" / "m7k2q-write-a-test-for-retries.md"
+    check effects[2] == writeTo(
+      filed(repo) / "claude-code%3Atoolu_fixture_create_2", ""
+    )
+    check effects[3] == say("m7k2q  Write a test for retries")
+    check effects[4].path ==
       repo / ".tasks" / "00001-benchmark-the-retry-loop-under-load.md"
-    check effects[3] == say("00001  Benchmark the retry loop under load")
-    check parseTask(effects[2].text).get ==
+    check effects[5] == writeTo(
+      filed(repo) / "claude-code%3Atoolu_fixture_create_5", ""
+    )
+    check effects[6] == say("00001  Benchmark the retry loop under load")
+    check parseTask(effects[4].text).get ==
       Task(
         id: "00001",
         title: "Benchmark the retry loop under load",
@@ -42,18 +52,26 @@ suite "nimject harvest":
 
   test "a todo filed and still open is not filed again":
     let repo = freshTaskRepo("harvest-twice")
-    perform(harvestIn(repo).get)
+    apply(harvestIn(repo).get)
     check harvestIn(repo).get ==
       @[warn("nothing to harvest: every unfinished todo is filed already")]
 
   test "nor after its task was closed":
     let repo = freshTaskRepo("harvest-closed")
-    perform(harvestIn(repo).get)
+    apply(harvestIn(repo).get)
     discard commitAt(repo, "2026-12-14T13:05:00Z", "chore: file todos", [])
     for path in taskFiles(repo):
       removeFile(path)
     discard commitAt(repo, "2026-12-14T13:06:00Z", "feat: do them", [])
     check harvestIn(repo).get.written.len == 0
+
+  test "nor after its task was closed and not committed yet":
+    let repo = freshTaskRepo("harvest-closed-uncommitted")
+    apply(harvestIn(repo).get)
+    for path in taskFiles(repo):
+      removeFile(path)
+    check harvestIn(repo).get ==
+      @[warn("nothing to harvest: every unfinished todo is filed already")]
 
   test "a closed task's origin is all that keeps its todo from coming back":
     let repo = freshTaskRepo("harvest-other-closed")
@@ -65,7 +83,7 @@ suite "nimject harvest":
     )
     removeFile(repo / ".tasks" / "k7m2q-t.md")
     discard commitAt(repo, "2026-12-14T13:06:00Z", "feat: close it", [])
-    let written = harvestIn(repo).get.written
+    let written = harvestIn(repo).get.tasksWritten
     check written.len == 1
     check parseTask(written[0].text).get.origin ==
       some("claude-code:toolu_fixture_create_5")
@@ -74,7 +92,7 @@ suite "nimject harvest":
     let repo = freshTaskRepo("harvest-relative")
     createDir(repo / "src")
     copyFile(Fixture, repo / "src" / "session.jsonl")
-    check harvestIn(repo / "src", some("session.jsonl")).get.written.len == 2
+    check harvestIn(repo / "src", some("session.jsonl")).get.tasksWritten.len == 2
 
   test "refusals":
     let repo = freshTaskRepo("harvest-refused")

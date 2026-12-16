@@ -119,3 +119,9 @@ func written*(effects: Effects): seq[Effect] =
   for effect in effects:
     if effect.changesFiles:
       result.add(effect)
+
+func tasksWritten*(effects: Effects): seq[Effect] =
+  ## The effects that write a file in a `.tasks` directory.
+  for effect in effects:
+    if effect.kind == ekWrite and effect.path.parentDir.extractFilename == ".tasks":
+      result.add(effect)

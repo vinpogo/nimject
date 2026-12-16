@@ -20,3 +20,7 @@ They are small, but every such session adds some.
 ## Sketch
 Drop a record once its task file is gone or changed, at `SessionStart`, or
 drop session directories untouched for long.
+
+The marks of filed origins (design-doc §8.2), one empty file per todo
+ever filed under `<git dir>/nimject/filed/`, pile up the same way. A mark
+whose origin is in the task directory's git history is no longer needed.

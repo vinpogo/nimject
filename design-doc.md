@@ -304,8 +304,11 @@ than those above, changes nothing. A todo without a subject is not filed;
   and a resumed or forked session that repeats earlier records repeats it
   too, so the same todo keeps its origin in every transcript it shows up in.
 - A todo is never filed twice: not while a task with its origin is open,
-  and not after that task was closed (found in the task directory's git
-  history).
+  not after that task was closed (found in the task directory's git
+  history), and not after nimject filed it in this working copy, whatever
+  became of its file since: a task closed and not committed yet stays
+  closed. nimject keeps the origins it filed in the repository's git
+  directory, never in the task directory.
 - Running it twice over the same transcript files nothing new.
 
 ### 8.3 Not read
@@ -326,9 +329,9 @@ not from the transcript, which may lag: `session_id`, `tool_name`,
 
 - `TaskCreate`: the todo, whose id is `tool_response.task.id`, is filed as
   harvest files it, from `tool_input`: an open task with the same title,
-  body, `source` and `origin` (§8.1, §8.2). Not while a task with that
-  origin is open. A todo without a subject is not filed; `hook` says so on
-  stderr.
+  body, `source` and `origin` (§8.1, §8.2), and its origin is kept as
+  filed (§8.2). Not while a task with that origin is open. A todo without
+  a subject is not filed; `hook` says so on stderr.
 - `TaskUpdate` whose `tool_response.success` is true, to a todo filed this
   way in the same session (`tool_input.taskId`; todo ids count within a
   session, and a subagent's todos are on its session's list): status
