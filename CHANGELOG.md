@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.0.5] - 2026-12-16
+
+### Commits
+- feat(hook): file each todo as a task while the session runs
+
 ## [0.0.4] - 2026-12-15
 
 ### Commits
