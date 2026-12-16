@@ -22,12 +22,14 @@ proc hookCommands(): HashSet[string] =
 
 proc runHook(path, dir, input: string): tuple[stdout, stderr: string, code: int] =
   ## The plugin's hook command run as Claude Code runs it, by `sh -c`, with
-  ## `path` first on the PATH.
+  ## `path` first on the PATH and the todo tools on, whatever the caller's
+  ## environment says.
   let command = hookCommands().toSeq[0].split(": ", maxsplit = 1)[1]
   var env = newStringTable()
   for key, value in envPairs():
     env[key] = value
   env["PATH"] = path & PathSep & getEnv("PATH")
+  env["CLAUDE_CODE_ENABLE_TODO_TOOLS"] = "1"
   let outFile = dir / "hook.stdout"
   let errFile = dir / "hook.stderr"
   let (_, code) = execCmdEx(
