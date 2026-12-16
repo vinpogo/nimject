@@ -1,4 +1,4 @@
-import std/[options, unittest]
+import std/[options, strutils, unittest]
 import results
 import core/ids
 import support
@@ -29,6 +29,14 @@ suite "file names":
     check slugFor("Ship a Claude Code plugin with skill and hooks") ==
       "ship-a-claude-code-plugin-with-skill-and"
     check slugFor("日本語") == "task"
+    check slugFor("") == "task"
+
+  test "a first word too long for a slug is cut to fit":
+    let slug = slugFor("Pneumonoultramicroscopicsilicovolcanoconiosis-check is flaky")
+    check slug == "pneumonoultramicroscopicsilicovolcanocon"
+    check slug.len == MaxSlugLength
+    check taskFileName("k7m2q", "x".repeat(41)) == "k7m2q-" & "x".repeat(40) & ".md"
+    check idOfFileName(taskFileName("k7m2q", "x".repeat(41))) == some("k7m2q")
     check taskFileName("k7m2q", "Retry, now") == "k7m2q-retry-now.md"
 
   test "the id a file is named for":

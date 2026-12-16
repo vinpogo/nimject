@@ -21,7 +21,8 @@ func isValidSlug(s: string): bool =
     s.split('-').allIt(it.len > 0 and it.allIt(it in {'a' .. 'z', '0' .. '9'}))
 
 func slugFor*(title: string): string =
-  ## The title's ASCII words, lowercased and joined by `-`, as many as fit.
+  ## The title's ASCII words, lowercased and joined by `-`, as many as fit; a
+  ## first word too long to fit is cut.
   var words: seq[string]
   var word = ""
   for c in title.toLowerAscii & " ":
@@ -30,17 +31,14 @@ func slugFor*(title: string): string =
     elif word.len > 0:
       words.add(word)
       word = ""
-  for w in words:
-    let grown =
-      if result.len == 0:
-        w
-      else:
-        result & "-" & w
+  if words.len == 0:
+    return FallbackSlug
+  result = words[0][0 ..< min(words[0].len, MaxSlugLength)]
+  for w in words[1 ..^ 1]:
+    let grown = result & "-" & w
     if grown.len > MaxSlugLength:
       break
     result = grown
-  if result.len == 0:
-    result = FallbackSlug
 
 func taskFileName*(id, title: string): string =
   ## The name a new task file gets.
