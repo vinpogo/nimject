@@ -37,9 +37,10 @@
 Layers, from the inside out. A module imports only from its own layer or
 the ones above it in this list.
 
-- `src/core/`: the domain, pure. The task model (`task.nim`), ids and file
-  names (`ids.nim`), the text format (`taskformat.nim`), tasks as JSON
-  (`taskjson.nim`, the one shape every `--json` uses), the todo list a
+- `src/core/`: the domain, pure. The task model (`task.nim`), how a task's
+  status moves (`lifecycle.nim`: `started`, `suspected`, `reopened`), ids
+  and file names (`ids.nim`), the text format (`taskformat.nim`), tasks as
+  JSON (`taskjson.nim`, the one shape every `--json` uses), the todo list a
   Claude Code transcript leaves (`transcript.nim`). No I/O, no effects, no
   git.
 - `src/sysio.nim`, `src/gitutils.nim`: the only modules that touch the
