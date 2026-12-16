@@ -4,9 +4,10 @@
 ##
 ## What nimject last wrote for a todo is kept in the git directory, outside
 ## the task directory: a task file that differs from it was changed by someone
-## else, and is left alone from then on.
+## else, and is left alone from then on. `tidyUp` drops what is kept for
+## files that are no longer nimject's, so it does not pile up.
 
-import std/[json, options, os, sequtils, sugar]
+import std/[algorithm, json, options, os, sequtils, sugar]
 import results
 import ../context
 import ../effects
@@ -37,7 +38,12 @@ func recordPath(gitDir: string, call: TodoCall): Result[string, string] =
     return err("hook input: session_id '" & call.sessionId & "' is not a usable name")
   if not call.todoId.usableName:
     return err("hook input: todo id '" & call.todoId & "' is not a usable name")
-  ok(gitDir / RecordDir / call.sessionId / (call.todoId & ".json"))
+  ok(gitDir / RecordDir / (call.sessionId & "." & call.todoId & ".json"))
+
+proc nimjects(record: Record, repoRoot: string): bool =
+  ## Whether the record's task file is as nimject last wrote it.
+  let maybeRaw = readFileContents(repoRoot / record.task)
+  maybeRaw.isOk and maybeRaw.get == record.written
 
 proc readRecord(path: string): Result[Option[Record], string] =
   if not pathExists(path):
@@ -100,7 +106,7 @@ proc captureCreate(
   let id = ?freshId(?idsInUse(repoRoot, taskDir), ctx.randomBytes)
   let file = newTaskFile(taskDir, newTask(maybeDraft.get, id, ctx.now))
   effects.add(remember(record, repoRoot, file))
-  effects.add(markFiled(filedDirIn(gitDir), call.todo.origin))
+  effects.add(markFiled(filedDirIn(gitDir), call.todo.origin, ctx.now))
   effects.add(warn(id & "  " & file.task.title))
   ok()
 
@@ -110,13 +116,13 @@ proc captureUpdate(
   let maybeRecord = ?readRecord(record)
   if maybeRecord.isNone:
     return ok()
-  let path = repoRoot / maybeRecord.get.task
-  let maybeRaw = readFileContents(path)
-  if maybeRaw.isErr or maybeRaw.get != maybeRecord.get.written:
+  if not maybeRecord.get.nimjects(repoRoot):
     # Gone, or changed by someone else: no longer nimject's to change.
     effects.add(deleteAt(record))
     return ok()
-  let task = ?taskIn(extractFilename(path), maybeRaw.get).mapErr(e => path & ": " & e)
+  let path = repoRoot / maybeRecord.get.task
+  let task =
+    ?taskIn(extractFilename(path), maybeRecord.get.written).mapErr(e => path & ": " & e)
   let (change, next) = changed(task, call, ctx.now)
   case change
   of chNone:
@@ -141,3 +147,21 @@ proc captureTodo*(
     captureCreate(ctx, repoRoot, taskDir, gitDir, record, call, effects)
   of tcUpdate:
     captureUpdate(ctx, repoRoot, record, call, effects)
+
+proc tidyUp*(
+    ctx: Context, repoRoot: string, effects: var Effects
+): Result[void, string] =
+  ## Drops the records of task files no longer nimject's, and the marks of
+  ## origins filed longer ago than a session can be resumed.
+  let gitDir = ?gitDirOf(repoRoot)
+  var stale = ?staleMarks(filedDirIn(gitDir), ctx.now)
+  let recordDir = gitDir / RecordDir
+  if directoryAt(recordDir):
+    for path in (?filesIn(recordDir)).sorted:
+      let maybeRecord = readRecord(path)
+      if maybeRecord.isErr or maybeRecord.get.isNone or
+          not maybeRecord.get.get.nimjects(repoRoot):
+        stale.add(path)
+  for path in stale:
+    effects.add(deleteAt(path))
+  ok()

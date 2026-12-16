@@ -1,4 +1,4 @@
-import std/[json, os, sequtils, strutils, unittest]
+import std/[algorithm, json, os, sequtils, strutils, unittest]
 import results
 import effects
 import commands/hook
@@ -178,7 +178,7 @@ proc hookDone(repo, stdin: string): Effects =
   check perform(result.written).isOk
 
 proc recordOf(repo, todoId: string): string =
-  repo / ".git" / "nimject" / "todos" / "s1" / (todoId & ".json")
+  repo / ".git" / "nimject" / "todos" / ("s1." & todoId & ".json")
 
 suite "nimject hook on PostToolUse":
   test "a new todo becomes an open task, and nimject remembers what it wrote":
@@ -192,13 +192,15 @@ suite "nimject hook on PostToolUse":
     check effects ==
       @[
         writeTo(path, text),
-        createDirectory(repo / ".git" / "nimject" / "todos" / "s1"),
+        createDirectory(repo / ".git" / "nimject" / "todos"),
         writeTo(
           recordOf(repo, "1"),
           $(%*{"task": ".tasks/m7k2q-write-the-retry-test.md", "written": text}) & "\n",
         ),
         createDirectory(repo / ".git" / "nimject" / "filed"),
-        writeTo(repo / ".git" / "nimject" / "filed" / "claude-code%3Atoolu_1", ""),
+        writeTo(
+          repo / ".git" / "nimject" / "filed" / "claude-code%3Atoolu_1", TestNow & "\n"
+        ),
         warn("m7k2q  Write the retry test"),
       ]
 
@@ -296,6 +298,36 @@ suite "nimject hook on PostToolUse":
     let effects = hookDone(repo, input("SessionEnd", repo, Fixture))
     check effects.tasksWritten.mapIt(it.path) ==
       @[repo / ".tasks" / "m7k2q-benchmark-the-retry-loop-under-load.md"]
+
+  test "SessionStart drops the records of task files no longer nimject's":
+    let repo = freshTaskRepo("capture-tidy-records")
+    discard hookDone(repo, created(repo, "1", "A", "toolu_1"))
+    discard hookDone(repo, created(repo, "2", "B", "toolu_2"))
+    let (a, b) = (repo / ".tasks" / "m7k2q-a.md", repo / ".tasks" / "00001-b.md")
+    check taskFiles(repo).len == 2
+    writeFile(b, readFile(b) & "A note.\n")
+    writeFile(recordOf(repo, "3"), "not a record")
+    let start = input("SessionStart", repo)
+    check hookDone(repo, start).written ==
+      @[deleteAt(recordOf(repo, "2")), deleteAt(recordOf(repo, "3"))]
+    check hookFrom(repo, start).get.written.len == 0
+    removeFile(a)
+    check hookDone(repo, start).written == @[deleteAt(recordOf(repo, "1"))]
+    check fileExists(b)
+
+  test "and the marks of origins filed longer ago than a session can be resumed":
+    let repo = freshTaskRepo("capture-tidy-marks")
+    let filed = repo / ".git" / "nimject" / "filed"
+    createDir(filed)
+    for (name, text) in [
+      ("old", "2026-11-13T13:02:11Z\n"),
+      ("recent", "2026-11-15T13:02:11Z\n"),
+      ("unreadable", "yesterday\n"),
+    ]:
+      writeFile(filed / name, text)
+    check hookDone(repo, input("SessionStart", repo)).written.mapIt(it.path).sorted ==
+      @[filed / "old", filed / "unreadable"]
+    check fileExists(filed / "recent")
 
   test "refusals":
     let repo = freshTaskRepo("capture-refused")

@@ -106,7 +106,16 @@ proc cmdHook*(ctx: Context, effects: var Effects): Result[void, string] =
     # sign of them the hook gets.
     if not ctx.environment(TodoToolsVariable).turnedOn:
       line.add(" " & WithoutTodoTools)
+    var tidied: Effects
+    let tidy = tidyUp(ctx, maybeRoot.get, tidied)
     effects.add(say(line))
+    # Tidying up is not worth losing the line for.
+    effects.add(
+      if tidy.isOk:
+        tidied
+      else:
+        @[warn("nimject: " & tidy.error)]
+    )
     return ok()
   if maybeCall.isSome:
     return captureTodo(ctx, maybeRoot.get, taskDir, maybeCall.get, effects)

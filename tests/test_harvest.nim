@@ -28,15 +28,13 @@ suite "nimject harvest":
       @[ekCreateDirectory, ekWrite, ekWrite, ekSay, ekWrite, ekWrite, ekSay]
     check effects[0] == createDirectory(filed(repo))
     check effects[1].path == repo / ".tasks" / "m7k2q-write-a-test-for-retries.md"
-    check effects[2] == writeTo(
-      filed(repo) / "claude-code%3Atoolu_fixture_create_2", ""
-    )
+    check effects[2] ==
+      writeTo(filed(repo) / "claude-code%3Atoolu_fixture_create_2", TestNow & "\n")
     check effects[3] == say("m7k2q  Write a test for retries")
     check effects[4].path ==
       repo / ".tasks" / "00001-benchmark-the-retry-loop-under-load.md"
-    check effects[5] == writeTo(
-      filed(repo) / "claude-code%3Atoolu_fixture_create_5", ""
-    )
+    check effects[5] ==
+      writeTo(filed(repo) / "claude-code%3Atoolu_fixture_create_5", TestNow & "\n")
     check effects[6] == say("00001  Benchmark the retry loop under load")
     check parseTask(effects[4].text).get ==
       Task(

@@ -308,7 +308,9 @@ than those above, changes nothing. A todo without a subject is not filed;
   history), and not after nimject filed it in this working copy, whatever
   became of its file since: a task closed and not committed yet stays
   closed. nimject keeps the origins it filed in the repository's git
-  directory, never in the task directory.
+  directory, never in the task directory, for as long as Claude Code keeps
+  a session's transcript by default: until then the session can be
+  resumed, and its todos with it.
 - Running it twice over the same transcript files nothing new.
 
 ### 8.3 Not read
@@ -343,7 +345,9 @@ not from the transcript, which may lag: `session_id`, `tool_name`,
   for that todo. It keeps what it wrote, and where, in the repository's git
   directory, never in the task directory. A file changed since, by hand or
   by a command such as `start`, or gone, is no longer nimject's: it is left
-  alone from then on, also when its todo is completed.
+  alone from then on, also when its todo is completed. What it kept for such
+  a file is dropped at the latest when the next session starts (§10.1), so
+  what it keeps grows with the open tasks it filed, not with every session.
 - Any other tool, a call without its todo's id, and a todo nimject did not
   file in that session: nothing. `TodoWrite` is not read (§8.3).
 - What it files or deletes is said on stderr; nothing goes to stdout.
@@ -448,7 +452,8 @@ a worktree, while the hook starts in the directory the session started in.
   `CLAUDE_CODE_ENABLE_TODO_TOOLS` is on, by the sentence for sessions
   without todo tools (§10.2). The event fires
   again after a compaction, `/clear` and a resume, so the count stays
-  current.
+  current. It also drops what capture and harvest keep in the git
+  directory and no longer need (§8.2, §8.4), saying nothing.
 - `SessionEnd` and `PreCompact`: `harvest` (§8) of `transcript_path`, run
   from `cwd`, with the lines saying what it filed on stderr instead of
   stdout: a `PreCompact` hook's stdout becomes instructions for the

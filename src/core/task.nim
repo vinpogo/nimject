@@ -48,6 +48,12 @@ proc isTimestamp*(s: string): bool =
 proc timestampOf*(t: Time): string =
   t.utc.format(TimestampFormat)
 
+proc timeOf*(timestamp: string): Result[Time, string] =
+  let parsed = catch(parse(timestamp, TimestampFormat, utc()))
+  if timestamp.len != 20 or parsed.isErr:
+    return err("'" & timestamp & "' is not a timestamp")
+  ok(parsed.get.toTime)
+
 func parseStatus*(text: string): Result[Status, string] =
   for status in Status:
     if $status == text:
