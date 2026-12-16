@@ -105,7 +105,8 @@ binary, and `claude plugin validate plugin` checks it against Claude Code.
 - Prefer readable code over comments.
 - Format before committing: `just fmt` (nph for Nim, nixfmt for the flake).
 - Suites are `tests/test_*.nim`; shared fixtures live in
-  `tests/support.nim`; throwaway repos go under the system temp directory.
+  `tests/support.nim`; throwaway repos go under a directory of their own in
+  the system temp directory, one per suite run, or `NIMJECT_TEST_DIR`.
   `just test` runs them all, `just test tests/test_<name>.nim` one. Do not
   rely on `nimble test`: it exits 0 even when a suite fails.
 

@@ -1,12 +1,14 @@
 ## Shared fixtures. Repos live in the system temp directory rather than inside
 ## the checkout, so a test never finds the checkout's own repository or task
-## directory. Set `NIMJECT_TEST_DIR` to put them elsewhere.
+## directory. Each suite takes a directory of its own there, so runs from
+## several worktrees at once do not meet, and removes it when it exits. Set
+## `NIMJECT_TEST_DIR` to put them elsewhere and keep them.
 ##
 ## Command tests call the command with a `testContext` and check the effects it
 ## queues; only a few end-to-end tests run the `nimject` binary at the project
 ## root, which `just test` builds first.
 
-import std/[os, osproc, strutils]
+import std/[exitprocs, os, osproc, strutils, tempfiles]
 import results
 import context
 import effects
@@ -16,11 +18,19 @@ const
   ProjectRoot* = currentSourcePath().parentDir().parentDir()
   TestNow* = "2026-12-14T13:02:11Z"
 
+proc ownTestRoot(): string =
+  result = createTempDir("nimject-tests-", "")
+  let root = result
+  addExitProc(
+    proc() =
+      removeDir(root)
+  )
+
 let testRoot* =
   if existsEnv("NIMJECT_TEST_DIR"):
     getEnv("NIMJECT_TEST_DIR")
   else:
-    getTempDir() / "nimject-tests"
+    ownTestRoot()
 
 proc freshDir*(name: string): string =
   ## An empty directory, not inside any git repository.
