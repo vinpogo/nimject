@@ -50,6 +50,8 @@ suite "parsing":
     check task.origin.isNone
     check task.related.len == 0
     check task.doneWhen.len == 0
+    check parseTask(taskText("origin: []\n")).get.origin.isNone
+    check parseTask(taskText("origin: \"\"\n")).get.origin.isNone
 
   test "the body is kept byte for byte, CRLF included":
     let body = "line one\r\n\r\n  indented ---\r\n---\r\n"

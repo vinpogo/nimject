@@ -50,6 +50,15 @@ func splitFrontmatter*(raw: string): Result[tuple[yaml, body: string], string] =
 func isNull(node: YamlNode): bool =
   node.kind == yScalar and node.tag == yTagQuestionMark and node.content in NullScalars
 
+func isEmpty(node: YamlNode): bool =
+  case node.kind
+  of yScalar:
+    node.isNull or node.content.len == 0
+  of ySequence:
+    node.elems.len == 0
+  of yMapping:
+    false
+
 func describe(node: YamlNode): string =
   case node.kind
   of yScalar:
@@ -151,7 +160,7 @@ proc frontmatterOf(
     return err("frontmatter must be a mapping, not " & describe(root))
   var fields = ?fieldsOf(root, known, "")
   for key in OptionalKeys:
-    if key in fields and fields[key].isNull:
+    if key in fields and fields[key].isEmpty:
       fields.del(key)
   for key in required:
     if key notin fields or fields[key].isNull:
