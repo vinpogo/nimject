@@ -244,19 +244,23 @@ proc optionsGiven(
     name: string, command: CommandSpec, flags: seq[OptionSpec], words: seq[string]
 ): Result[(Table[string, string], Table[string, string], seq[string]), string] =
   ## The command's options and the program's flags among `words`, by
-  ## identifier, and the words left over for the arguments.
+  ## identifier, and the words left over for the arguments. Every word after
+  ## `--` is an argument.
   var options: Table[string, string]
   var flagsGiven: Table[string, string]
   var argumentWords: seq[string]
   var maybeAwaiting = none(OptionSpec)
+  var optionsEnded = false
   for word in words:
     if maybeAwaiting.isSome:
       if word.len == 0:
         return err(missingValue(maybeAwaiting.get))
       options[identifier(maybeAwaiting.get.long)] = word
       maybeAwaiting = none(OptionSpec)
-    elif not word.startsWith("-") or word == "-":
+    elif optionsEnded or not word.startsWith("-") or word == "-":
       argumentWords.add(word)
+    elif word == "--":
+      optionsEnded = true
     elif flags.matching(word).isSome:
       flagsGiven[identifier(flags.matching(word).get.long)] = ""
     else:

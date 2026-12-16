@@ -169,6 +169,10 @@ is suspected already, and `start` and `reopen` drop it.
 A file is always written whole: whoever reads a task file meanwhile, such
 as another agent, sees it as it was or as it is now, never in part.
 
+A word that starts with `-`, other than `-` itself, is an option. Every
+word after `--` is an argument instead: `add -- "-v flag ignored"` files a
+task titled `-v flag ignored`.
+
 Every command accepts `--dry-run`, before or after its name, and then
 changes nothing. What it would write, create or delete is said on stderr
 instead, one line each: `would write <path> (<n> bytes)`, `would create

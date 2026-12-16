@@ -63,3 +63,20 @@ suite "flags every command takes":
         commands = @[Greet],
         flags = @[OptionSpec(long: "polite", help: "clash")],
       )
+
+suite "the end of options":
+  test "every word after -- is an argument":
+    var effects: Effects
+    check ran(@["greet", "--", "-v"]).handle(effects).get == 0
+    check ran(@["greet", "--polite", "--", "--loud"]).handle(effects).get == 0
+    check effects == @[say("Hi -v"), say("Dear --loud")]
+
+  test "a flag after -- is not taken":
+    check not ran(@["greet", "--", "--loud"]).given("loud")
+    check ran(@["greet", "--loud", "--", "-l"]).given("loud")
+
+  test "-- itself is no argument":
+    check Program.parse(@["greet", "--"]).error ==
+      "`prog greet` expects 1 argument, got 0. See `prog greet --help`."
+    check Program.parse(@["greet", "--", "ann", "--"]).error ==
+      "`prog greet` expects 1 argument, got 2. See `prog greet --help`."

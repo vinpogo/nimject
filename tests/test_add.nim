@@ -129,6 +129,14 @@ suite "nimject add, end to end":
     check added.code == 0
     check taskFiles(repo) == @[repo / ".tasks" / added.output.lastLine & "-piped.md"]
 
+  test "a title that starts with a dash, after --":
+    let repo = freshTaskRepo("add-e2e-dash")
+    let added = nimject("add -- '-v flag ignored'", repo)
+    check added.code == 0
+    check nimject("show --json " & added.output.lastLine, repo).output.contains(
+      "\"title\":\"-v flag ignored\""
+    )
+
   test "a refusal writes nothing and exits 1":
     let repo = freshTaskRepo("add-e2e-refused")
     check nimject("add '  '", repo) == ("nimject: title: must not be empty", 1)
