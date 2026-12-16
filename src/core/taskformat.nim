@@ -215,11 +215,92 @@ proc parseDraft*(raw: string): Result[Draft, string] =
     draft.doneWhen = ?linesIn(fields["done_when"], "done_when")
   ok(draft)
 
+func skipDigits(s: string, i: var int, least, most: int): bool =
+  var count = 0
+  while i < s.len and s[i] in Digits and count < most:
+    inc i
+    inc count
+  count >= least
+
+func skipChar(s: string, i: var int, chars: set[char]): bool =
+  result = i < s.len and s[i] in chars
+  if result:
+    inc i
+
+func skipBlanks(s: string, i: var int): bool =
+  ## Whether there were any.
+  let start = i
+  while i < s.len and s[i] in {' ', '\t'}:
+    inc i
+  i > start
+
+func isYaml11Timestamp(s: string): bool =
+  ## A YAML 1.1 timestamp: `2026-12-14`, `2026-12-14T13:02:11Z`,
+  ## `2026-12-14 13:02:11.5 +01:00` and the like.
+  var i = 0
+  if not (
+    s.skipDigits(i, 4, 4) and s.skipChar(i, {'-'}) and s.skipDigits(i, 1, 2) and
+    s.skipChar(i, {'-'}) and s.skipDigits(i, 1, 2)
+  ):
+    return false
+  if i == s.len:
+    return true
+  if not (s.skipChar(i, {'T', 't'}) or s.skipBlanks(i)):
+    return false
+  if not (
+    s.skipDigits(i, 1, 2) and s.skipChar(i, {':'}) and s.skipDigits(i, 2, 2) and
+    s.skipChar(i, {':'}) and s.skipDigits(i, 2, 2)
+  ):
+    return false
+  if s.skipChar(i, {'.'}):
+    discard s.skipDigits(i, 0, s.len)
+  discard s.skipBlanks(i)
+  if s.skipChar(i, {'Z'}):
+    return i == s.len
+  if s.skipChar(i, {'+', '-'}):
+    if not s.skipDigits(i, 1, 2):
+      return false
+    if s.skipChar(i, {':'}) and not s.skipDigits(i, 2, 2):
+      return false
+  i == s.len
+
+func isSexagesimal(s: string): bool =
+  ## A YAML 1.1 base-60 number, unsigned: `1:20`, `190:20:30.15`.
+  let parts = s.split(':')
+  if parts.len < 2 or parts[0].len == 0 or parts[0][0] notin Digits or
+      not parts[0].allIt(it in Digits + {'_'}):
+    return false
+  let (last, fraction) =
+    if '.' in parts[^1]:
+      let at = parts[^1].find('.')
+      (parts[^1][0 ..< at], parts[^1][at + 1 .. ^1])
+    else:
+      (parts[^1], "")
+  for part in parts[1 ..^ 2] & last:
+    if part.len notin 1 .. 2 or not part.allIt(it in Digits) or
+        (part.len == 2 and part[0] notin {'0' .. '5'}):
+      return false
+  fraction.allIt(it in Digits + {'_'})
+
+func isRadixInt(s, prefix: string, digits: set[char]): bool =
+  s.len > prefix.len and s.startsWith(prefix) and
+    s[prefix.len .. ^1].allIt(it in digits + {'_'})
+
 func readsAsOtherThanText(s: string): bool =
-  s.toLowerAscii in ["null", "~", "true", "false", "yes", "no", "on", "off", "y", "n"] or
-    catch(parseFloat(s)).isOk or catch(parseInt(s)).isOk or
-    (s.toLowerAscii.startsWith("0x") and catch(parseHexInt(s)).isOk) or
-    (s.toLowerAscii.startsWith("0o") and catch(parseOctInt(s)).isOk)
+  ## Whether a YAML 1.2 or 1.1 reader would take `s`, written plain, for a
+  ## null, a boolean, a number, a date or a special key.
+  let lowered = s.toLowerAscii
+  let unsigned =
+    if lowered.len > 0 and lowered[0] in {'+', '-'}:
+      lowered[1 .. ^1]
+    else:
+      lowered
+  lowered in
+    ["null", "~", "true", "false", "yes", "no", "on", "off", "y", "n", "=", "<<"] or
+    unsigned in [".inf", ".nan"] or catch(parseFloat(s)).isOk or catch(parseInt(s)).isOk or
+    unsigned.isRadixInt("0x", HexDigits) or unsigned.isRadixInt("0o", {'0' .. '7'}) or
+    unsigned.isRadixInt("0b", {'0', '1'}) or unsigned.isSexagesimal or
+    s.isYaml11Timestamp
 
 func needsQuotes(s: string): bool =
   s.len == 0 or s[0] in Whitespace or s[^1] in Whitespace or

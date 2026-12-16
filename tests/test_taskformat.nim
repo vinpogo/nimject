@@ -131,12 +131,52 @@ suite "canonical form":
     for title in [
       "yes", "00123", "1e5", "0x1F", "- dash", "key: value", "ends with:", "has # hash",
       "a \"quote\" and \\ backslash", "tab\there", "ünïcødé ✓", "[bracket",
-      "#hash", "@at", "50% done", "a", "y", "0o17", "inf",
+      "#hash", "@at", "50% done", "a", "y", "0o17", "inf", ".inf", "-.Inf", ".NaN",
+      "2026-12-14", "1:20", "0b101", "=", "<<",
     ]:
       var task = parseTask(taskText()).get
       task.title = title.strip
       task.origin = some(title.strip)
       check parseTask(renderTask(task)) == Result[Task, string].ok(task)
+
+proc titleLine(title: string): string =
+  var task = parseTask(taskText()).get
+  task.title = title
+  renderTask(task).splitLines[2]
+
+proc checkQuoted(titles: openArray[string]) =
+  for title in titles:
+    check titleLine(title) == "title: \"" & title & "\""
+
+suite "values a YAML reader could take for something other than text":
+  test "infinity and not-a-number, in any case and signed":
+    checkQuoted(
+      [".inf", ".Inf", ".INF", ".iNf", "+.inf", "-.inf", ".nan", ".NaN", ".NAN"]
+    )
+
+  test "YAML 1.1 dates and times":
+    checkQuoted(
+      [
+        "2026-12-14", "2026-1-4", "2026-12-14T13:02:11Z", "2026-12-14t13:02:11.5",
+        "2026-12-14 1:02:03 +01:00", "2026-12-14T13:02:11-5",
+      ]
+    )
+
+  test "YAML 1.1 base-60 numbers":
+    checkQuoted(["1:20", "190:20:30", "+1:20", "190:20:30.15", "1_000:05"])
+
+  test "binary numbers":
+    checkQuoted(["0b101", "0B1_0", "+0b1"])
+
+  test "the YAML 1.1 value and merge keys":
+    checkQuoted(["=", "<<"])
+
+  test "text that only looks like them stays plain":
+    for title in [
+      "inference", "2026-12-14 release", "2026-12-14T", "ratio 1:20", "1:60", "0b",
+      "0b102", "==", "<<<", "nan bread",
+    ]:
+      check titleLine(title) == "title: " & title
 
 suite "drafts":
   test "source is manual unless given":
